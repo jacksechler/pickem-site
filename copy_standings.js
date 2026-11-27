@@ -2,26 +2,7 @@
 (() => {
   const n=v=>Number(v||0);
   const fmt=v=>n(v).toFixed(1).replace(/\.0$/,'');
-  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-  const decided=q=>q.result!==null&&q.result!==undefined;
   const name=p=>window.MemberNames?.full(p)||String(p?.display_name||p?.username||'Player').trim();
-  const firstName=p=>name(p);
-
-  function resultOrder(a,b){
-    const ao=a.result_order==null?999999:Number(a.result_order);
-    const bo=b.result_order==null?999999:Number(b.result_order);
-    return ao-bo||Number(a.position||0)-Number(b.position||0);
-  }
-
-  function currentStreak(qs,pm){
-    let s=0;
-    for(let i=qs.length-1;i>=0;i--){
-      if(same(pm?.[qs[i].id],qs[i].result)) s++;
-      else break;
-    }
-    return s;
-  }
-
   function buttonState(id,text,delay=1400){
     const b=document.getElementById(id); if(!b) return;
     const original=b.dataset.original||b.textContent;
@@ -80,59 +61,23 @@
     manualCopyFallback(text);
   }
 
-  function selectedLeagueWeekId(){
-    return document.querySelector('#leagueBox select[onchange*="setLeagueHistoryWeek"]')?.value||week?.id||null;
-  }
-
-  async function weeklyText(){
-    const id=selectedLeagueWeekId();
-    if(!id) throw new Error('No week selected');
-    const [wr,profiles,qs,subs,picks,scores]=await Promise.all([
-      db('weeks?id=eq.'+id+'&select=*&limit=1'),
-      db('profiles?select=id,display_name,username'),
-      db('questions?week_id=eq.'+id+'&select=*&order=position.asc'),
-      db('submissions?week_id=eq.'+id+'&select=user_id,tiebreaker_answer'),
-      db('picks?week_id=eq.'+id+'&select=user_id,question_id,answer'),
-      db('week_scores?week_id=eq.'+id+'&select=*')
-    ]);
-    const w=wr[0]; if(!w) throw new Error('Week unavailable');
-    if(w.phase==='playoff'&&window.Postseason) return window.Postseason.copyText(await window.Postseason.load(w.season_id,w.id,true));
-    const pmap=Object.fromEntries(profiles.map(p=>[p.id,p]));
-    const scoreMap=Object.fromEntries(scores.map(s=>[s.user_id,s]));
-    const pm={}; picks.forEach(p=>{(pm[p.user_id]??={})[p.question_id]=p.answer;});
-    const scored=qs.filter(q=>q.counts_for_score!==false);
-    const dq=scored.filter(decided).sort(resultOrder);
-    const actual=w.tiebreaker_result;
-    const hasActual=actual!==null&&actual!==undefined&&actual!==''&&Number.isFinite(Number(actual));
-    const isFinal=w.status==='published'&&scores.length>0;
-
-    const rows=subs.map(s=>{
-      const id=s.user_id, sc=scoreMap[id];
-      const correct=isFinal&&sc?Number(sc.correct_count||0):dq.filter(q=>same(pm[id]?.[q.id],q.result)).length;
-      const total=isFinal&&sc?Number(sc.question_count||scored.length):dq.length;
-      const ans=s.tiebreaker_answer, a=Number(ans), act=Number(actual);
-      const dist=hasActual&&ans!==null&&ans!==''&&Number.isFinite(a)&&Number.isFinite(act)?Math.abs(a-act):null;
-      return {id,name:firstName(pmap[id]),correct,total,streak:currentStreak(dq,pm[id]),answer:ans,dist,points:isFinal&&sc?Number(sc.total_points||0):null,storedPlace:isFinal&&sc?Number(sc.placement||999):null};
-    });
-
-    if(isFinal){
-      rows.sort((a,b)=>a.storedPlace-b.storedPlace||((b.points??0)-(a.points??0))||a.name.localeCompare(b.name));
-      rows.forEach(r=>r.rank=r.storedPlace);
-      const pc={}; rows.forEach(r=>pc[r.rank]=(pc[r.rank]||0)+1); rows.forEach(r=>r.tied=(pc[r.rank]||0)>1);
-    }else{
-      rows.sort((a,b)=>b.correct-a.correct||(hasActual?((a.dist??Infinity)-(b.dist??Infinity)):0)||a.name.localeCompare(b.name));
-      let prev=null,rank=0;
-      rows.forEach((r,i)=>{ const key=r.correct+'|'+(hasActual?(r.dist??Infinity):'pending'); if(key!==prev) rank=i+1; r.rank=rank; prev=key; });
+  function weeklyText(view) {
+    const {week, rows, actual, isFinal, waiting, hasActual, decidedCount, questionCount} = view;
+    const status = isFinal ? 'Final' : waiting ? 'Waiting for results' : 'Live';
+    const lines = ["🏆 PICK'EM — " + (week.name || 'Week ' + week.number) + ' STANDINGS',
+      status + ' • ' + decidedCount + '/' + questionCount + ' results decided',
+      'Tiebreaker: ' + (hasActual ? 'Actual ' + fmt(actual) : 'Actual pending'), ''];
+    for (const row of rows) {
+      const tied = rows.some(other => other !== row && row.rank === other.rank);
+      const place = row.rank == null || row.rank >= 999 ? '—' : (tied ? 'T' : '#') + row.rank;
+      const total = isFinal ? row.questionCount : decidedCount;
+      let tb = row.tb.answer == null ? '—' : String(row.tb.answer);
+      if (row.tb.distance != null) tb += ' (' + fmt(row.tb.distance) + ' away)';
+      lines.push(place + ' ' + row.name + ' — ' + row.correct + '/' + total + ' correct' +
+        (isFinal && row.points != null ? ' • ' + fmt(row.points) + ' pts' : ''));
+      lines.push('   Pick streak: ' + row.streak + ' • TB: ' + tb);
     }
-
-    const lines=["🏆 PICK'EM — "+(w.name||('Week '+w.number))+' STANDINGS',(isFinal?'Final':'Live')+' • '+dq.length+'/'+scored.length+' results decided','Tiebreaker: '+(hasActual?'Actual '+fmt(actual):'Actual pending'),''];
-    rows.forEach(r=>{
-      const streak=r.streak>=2?'🔥'+r.streak:String(r.streak);
-      let tb='—';
-      if(r.answer!==null&&r.answer!==undefined&&r.answer!=='') tb=String(r.answer)+(r.dist!=null?' ('+fmt(r.dist)+' away)':'');
-      lines.push((r.tied?'T':'#')+r.rank+' '+r.name+' — '+r.correct+'/'+r.total+' correct'+(isFinal?' • '+fmt(r.points)+' pts':''));
-      lines.push('   Pick streak: '+streak+' • TB: '+tb);
-    });
+    if (view.incomplete) lines.push('', 'Earlier results are unavailable. A + means the streak could be longer.');
     return lines.join('\n');
   }
 
@@ -208,12 +153,14 @@
 
   function injectWeekly(){
     const card=document.getElementById('weeklyStandingsV2');
-    if(!card||document.getElementById('copyWeeklyStandingsBtn')) return;
+    if(!card?.weeklyStandings||document.getElementById('copyWeeklyStandingsBtn')) return;
     const row=card.querySelector('.row'); if(!row) return;
     const b=document.createElement('button');
     b.id='copyWeeklyStandingsBtn'; b.className='btn secondary'; b.dataset.original='Copy Weekly Standings';
     b.textContent=b.dataset.original; b.style.padding='8px 10px'; b.onclick=window.copyWeeklyStandings;
-    row.appendChild(b); prepareButton(b,weeklyText);
+    // Copy the same selected week and streaks that are visible on this card.
+    b._pickemCopyText=weeklyText(card.weeklyStandings);
+    row.appendChild(b);
   }
 
   function injectSeason(){
