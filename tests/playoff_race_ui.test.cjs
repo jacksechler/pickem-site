@@ -62,7 +62,7 @@ function harness(){
       return null;
     }
   };
-  const window={PlayoffRaceModel:model};
+  const window={MemberNames:require('../member_names.js'),PlayoffRaceModel:model};
   vm.runInNewContext(read('playoff_race.js'),{window,document,session:{user:{id:'member-0'}}});
   return {
     get root(){return root;},

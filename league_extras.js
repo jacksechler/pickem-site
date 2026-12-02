@@ -17,6 +17,7 @@
   const nameOf=p=>window.MemberNames?.full(p)||p?.display_name||p?.username||'Member';
   let cache=null,pending=null,fetchSerial=0,studioWeek='latest',profileSerial=0;
   let titleState=null,titleSerial=0,openChampionshipTicket=0;
+  let lastChampionshipHtml='';
   const safeId=id=>String(id??'').replace(/[^a-z0-9_-]/gi,'');
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   function monthDate(date){
@@ -28,7 +29,7 @@
     const nums=values.map(v=>Number(v)||0);
     return {min:Math.min(0,...nums),max:Math.max(1,...nums)};
   }
-  function lineChart(values,{labels=[],suffix='',cap=100,height=168}={}){
+  function lineChart(values,{labels=[],suffix='',cap=100,height=168,color}){
     if(!values.length)return '<p class="lx-muted">No completed weekly results yet.</p>';
     const width=Math.max(320,values.length*47+65),left=35,right=16,top=12,bottom=30;
     const max=cap===null?Math.max(1,...values.map(Number))*1.12:cap;
@@ -45,10 +46,10 @@
         fmt(max*scale)+suffix+'</text>';
     }
     const d=values.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
-    content+='<path d="'+d+'" stroke="#e8bb68" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+    content+='<path d="'+d+'" stroke="'+color+'" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
     values.forEach((v,i)=>{
       const a=x(i),b=y(v);
-      content+='<circle cx="'+a+'" cy="'+b+'" r="4.5" fill="#f1c577" stroke="#122139" stroke-width="2">'+
+      content+='<circle cx="'+a+'" cy="'+b+'" r="4.5" fill="'+color+'" stroke="#122139" stroke-width="2">'+
         '<title>'+escape(labels[i]||'Week '+(i+1))+': '+fmt(v)+suffix+'</title></circle>';
       if(i%2===0||values.length<=8||i===values.length-1)
         content+='<text x="'+a+'" y="'+(h-6)+'" font-size="10" text-anchor="middle" fill="currentColor" opacity=".7">'+
@@ -212,7 +213,7 @@
         ['Top-three weeks',String(me.podiums)],
         ['Best winning streak',me.longestWinRun+' week'+(me.longestWinRun===1?'':'s')]
       ].map(([l,v])=>'<div><small>'+escape(l)+'</small><b>'+escape(v)+'</b></div>').join('')+
-      '</div><h4>Points by Week</h4>'+lineChart(points,{cap:null,labels:me.weeks.map(w=>'W'+w.weekNumber)})+'</section>';
+      '</div><h4>Points by Week</h4>'+lineChart(points,{color:window.MemberNames.color(me),cap:null,labels:me.weeks.map(w=>'W'+w.weekNumber)})+'</section>';
     let html=profile;
     html+='<div class="lx-two"><section class="lx-card"><div class="lx-kicker">HOW THEY MATCH UP</div>'+
       '<h3>Head-to-head Weekly Finishes</h3><p class="lx-muted">Counts compare official weekly placements, not separate scheduled head-to-head matches.</p>'+
@@ -235,7 +236,7 @@
     if(odds?.length){
       html+='<section class="lx-card"><div class="lx-kicker">ROAD TO THE TITLE</div>'+
         '<h3>Championship Chance History</h3><p class="lx-muted">Retrospective model estimates after each published week, not odds recorded at the time.</p>'+
-        lineChart(odds.map(x=>x.value),{cap:100,labels:odds.map(x=>x.label),suffix:'%'})+
+        lineChart(odds.map(x=>x.value),{color:window.MemberNames.color(me),cap:100,labels:odds.map(x=>x.label),suffix:'%'})+
         '<p class="lx-muted">Latest reconstructed chance: '+pct(odds.at(-1).value)+
         '. <button class="lx-mini-link" data-lx-page="standings">Open full odds graph</button></p></section>';
     }
@@ -324,7 +325,7 @@
     try{const bundle=await load({details:true,force});$('studioBox').innerHTML=studioHtml(bundle.model);}
     catch(e){$('studioBox').innerHTML=errorBox(e.message||'League scores unavailable.');}
   }
-  function matchupHtml(model,probabilities=null,picks=[]){
+  function matchupHtml(model,probabilities=null,picks=null){
     const state=Model.championship(model.postseason);
     if(state.kind==='upcoming'||state.kind==='unavailable'){
       return '<div class="lx-shell"><header class="lx-banner lx-champ-banner"><div class="lx-kicker">ROAD TO THE CROWN</div>'+
@@ -334,110 +335,64 @@
         '</p><div class="lx-champ-progress">8 <span>→</span> 6 <span>→</span> 4 <span>→</span> 2 <span>→</span> 1</div>'+
         '<button class="lx-button" data-lx-page="playoffs">View the playoff race</button></section></div>';
     }
-    const entries=model.postseason?.entries||[];
-    const rows=state.finalists||[];
-    const round=model.postseason?.current?.round;
-    const champion=state.champion;
-    const official=!!champion&&(state.kind==='official'||model.postseason?.settings?.status==='complete');
-    const tit=probabilities?.kind==='estimate'||probabilities?.kind==='official'?probabilities.titleOdds||{}:{};
-    const rowTitle=r=>model.members.find(m=>m.id===r.user_id)?.name||
-      entries.find(m=>m.user_id===r.user_id)?.display_name||r.display_name||'Finalist';
-    const values=rows.map((r,i)=>({
-      id:r.user_id,name:rowTitle(r),seed:r.seed||entries.find(e=>e.user_id===r.user_id)?.seed||'—',
-      total:r.cumulative_after??entries.find(e=>e.user_id===r.user_id)?.current_total??null,
-      correct:r.round_correct,odds:tit[r.user_id],place:r.round_rank
-    }));
-    let html='<div class="lx-shell"><header class="lx-banner lx-champ-banner"><div class="lx-kicker">THE CHAMPIONSHIP • GAME DAY</div>'+
-      '<h2>'+(official?'THE CHAMPION IS CROWNED':'CHAMPIONSHIP GAMEDAY')+'</h2><p>'+
-      (official?'A league season has its official winner.':'Both finalists start at 0. One week. Every correct pick counts.')+
-      '</p><div class="lx-microstats"><span>'+(official?'OFFICIAL FINAL':
-      state.locked?'LIVE · PICKS LOCKED':'MATCHUP SET · AWAITING LOCK')+'</span><span>8 → 6 → 4 → 2 → 1</span>'+
-      (state.remaining!==null?'<span>'+state.remaining+' scored questions remaining</span>':'')+
-      '</div></header>';
-    if(official)html+='<section class="lx-champ-crown"><div class="lx-confetti" aria-hidden="true">✦ ✧ ★ ✦ ✧</div>'+
-      '<div class="lx-kicker">OFFICIAL LEAGUE CHAMPION</div><div class="lx-gold-trophy" aria-hidden="true">🏆</div><h3>'+
-      escape(model.members.find(p=>p.id===champion.user_id)?.name||champion.display_name||'League Champion')+
-      '</h3><p>Commissioner-finalized championship result · Seed #'+escape(champion.seed)+
-      '</p></section>';
-    html+='<section class="lx-card lx-champ-arena"><div class="lx-kicker">CHAMPIONSHIP SCOREBOARD</div>'+
-      '<div class="lx-finals-vs">'+values.map((p,i)=>
-        '<div class="lx-finalist'+(official&&champion.user_id===p.id?' crowned':'')+'"><small>SEED #'+escape(p.seed)+
-        (official&&champion.user_id===p.id?' · CHAMPION':'')+'</small><h3>'+escape(p.name)+
-        '</h3><strong class="lx-final-score">'+(p.total===null?'—':fmt(p.total))+'</strong>'+
-        '<span>Finals-week points</span>'+
-        (Number.isFinite(Number(p.odds))?'<div class="lx-win-chance"><strong>'+
-          pct(p.odds)+'</strong><span>Chance to win it all</span><div class="lx-bar"><i style="width:'+
-          Math.max(0,Math.min(100,Number(p.odds)))+'%"></i></div></div>':'<p class="lx-muted">'+
-          (official?'Official result':'Win probability available once the forecast can be calculated')+'</p>')+
-        '</div>'+(i===0?'<div class="lx-vs">VS</div>':'')
-      ).join('')+'</div></section>';
-    html+='<section class="lx-card"><div class="lx-heading"><div><div class="lx-kicker">LIVE TITLE SCENARIOS</div>'+
-      '<h3>What Will Decide the Title?</h3></div><span class="lx-chip">'+
-      (official?'OFFICIAL':state.locked?'PROJECTED':'AWAITING LOCK')+'</span></div>'+
-      '<p>'+escape(official?'The commissioner has finalized the winner.':state.verdict)+'</p>'+
-      (state.mathematical&&!official?'<p class="lx-warning">Mathematically beyond reach on points: '+
-        escape(values.find(v=>v.id===state.mathematical)?.name||'Leader')+
-        '. This is not an official championship announcement.</p>':'')+
-      '<div class="lx-stats-six">'+[['Current round',escape(round?.label||'Championship')],
-        ['Scored questions',state.decided===null?'—':String(state.decided)],
-        ['Still to decide',state.remaining===null?'—':String(state.remaining)],
-        ['Tiebreaker',state.tiebreakerPending?'Pending':official?'Finalized':'As required'],
-        ['Finalists',String(values.length)],
-        ['Status',official?'Finalized':state.locked?'Live projection':'Pre-lock']
-      ].map(([a,b])=>'<div><small>'+a+'</small><b>'+b+'</b></div>').join('')+'</div></section>';
-    html+='<section class="lx-card"><div class="lx-heading"><div><div class="lx-kicker">DIFFERENCE MAKERS</div>'+
-      '<h3>Biggest Remaining Picks</h3></div></div>';
-    if(!state.locked&&!official)html+='<p class="lx-muted">The finalists’ answers stay private until the championship card locks.</p>';
-    else if(picks.length){
-      html+='<div class="lx-record-list">'+picks.slice(0,12).map(p=>
-        '<div class="lx-difference"><div><small>'+escape(p.sport)+'</small><strong>'+escape(p.prompt)+
-        '</strong></div><div class="lx-pick-split">'+
-        '<span>'+escape(values[0]?.name||'Finalist 1')+': <b>'+escape(label(p.first))+'</b>'+
-          (p.decided?(p.firstCorrect?' ✓':' ×'):'')+'</span>'+
-        '<span>'+escape(values[1]?.name||'Finalist 2')+': <b>'+escape(label(p.second))+'</b>'+
-          (p.decided?(p.secondCorrect?' ✓':' ×'):'')+'</span></div>'+
-        '<small>'+(p.decided?'Official result: '+escape(label(p.result)):'Result not yet recorded')+
-        '</small></div>').join('')+'</div>';
-    }else html+='<p class="lx-muted">No verified differing picks are available on this card yet. Shared answers do not change the gap between finalists.</p>';
-    html+='</section><section class="lx-card"><h3>The Road to the Championship</h3><p class="lx-muted">The playoff race, official cuts, and seed history remain available in Playoffs.</p>'+
-      '<button class="lx-button" data-lx-page="playoffs">Open Road to the Championship</button></section></div>';
-    return html;
+    return window.ChampionshipScoreboard.render(model,state,probabilities,picks)+
+      '<button type="button" class="lx-button finals-back" data-lx-page="playoffs">View playoff standings</button>';
   }
-  async function finalPicks(state,data){
-    if(!state.locked||state.finalists.length!==2||!state.weekId)return [];
-    // The title picks are only retrieved after this playoff round locks.
+  async function finalPicks(state){
+    if(!state.locked||state.finalists.length!==2||!state.weekId)return null;
     const id=encodeURIComponent(state.weekId);
+    const ids=state.finalists.map(row=>encodeURIComponent(row.user_id)).join(',');
     try{
-      const [questions,picks]=await Promise.all([
-        db('questions?week_id=eq.'+id+'&select=id,week_id,prompt,sport,result,counts_for_score'),
-        db('picks?week_id=eq.'+id+'&select=week_id,question_id,user_id,answer')
+      const [questions,picks,submissions]=await Promise.all([
+        db('questions?week_id=eq.'+id+'&select=id,week_id,prompt,sport,result,counts_for_score&order=position.asc'),
+        db('picks?week_id=eq.'+id+'&user_id=in.('+ids+')&select=week_id,question_id,user_id,answer'),
+        db('submissions?week_id=eq.'+id+'&user_id=in.('+ids+')&select=user_id')
       ]);
-      if(!Array.isArray(questions)||!Array.isArray(picks))return [];
-      const fresh=await window.Postseason?.load?.(currentSeason()||undefined,null,true);
-      if(!fresh?.current?.locked||fresh.current.round?.id!==data.current?.round?.id)return [];
-      return Model.decidingPicks(questions,picks,state.finalists,state.weekId)
-        .sort((a,b)=>(a.decided?1:0)-(b.decided?1:0)||String(a.prompt).localeCompare(String(b.prompt)));
-    }catch(e){console.debug('Finalists picks unavailable',e);return [];}
+      if(![questions,picks,submissions].every(Array.isArray))return null;
+      const submitted=new Set(submissions.map(s=>s.user_id));
+      return Model.championshipPicks(questions,picks.filter(p=>submitted.has(p.user_id)),state.finalists,state.weekId);
+    }catch(error){console.debug('Finalists picks unavailable',error);return null;}
   }
   async function renderChampionship(force=false){
-    if(!user())return;
-    const request=++openChampionshipTicket;
-    loading('championshipBox','THE FINAL');
+    const viewer=user();
+    if(!viewer)return;
+    const request=++openChampionshipTicket,box=$('championshipBox');
+    if(!box.querySelector('.finals-shell'))loading('championshipBox','THE FINAL');
     try{
       const bundle=await load({details:false,force});
-      const data=await window.Postseason?.load?.(currentSeason()||undefined,null,true)||bundle.raw.postseason;
-      if(request!==openChampionshipTicket)return;
-      const model={...bundle.model,postseason:data};
+      const loadRound=()=>window.Postseason?.load?.(currentSeason()||undefined,null,true);
+      let data=await loadRound()||bundle.raw.postseason;
+      if(request!==openChampionshipTicket||viewer!==user())return;
       const state=Model.championship(data);
-      const [prob,picks]=await Promise.all([
-        data&&state.kind!=='upcoming'&&window.PlayoffAdvancement?.getChampionship?
-          window.PlayoffAdvancement.getChampionship(data).catch(()=>null):Promise.resolve(null),
-        data&&state.locked?finalPicks(state,data):Promise.resolve([])
+      let [prob,picks]=await Promise.all([
+        state.finalists?.length===2&&window.PlayoffAdvancement?.getChampionship?
+          window.PlayoffAdvancement.getChampionship(data).catch(()=>null):null,
+        state.locked?finalPicks(state):null
       ]);
-      if(request!==openChampionshipTicket)return;
-      $('championshipBox').innerHTML=matchupHtml(model,prob,picks);
-    }catch(e){if(request===openChampionshipTicket)$('championshipBox').innerHTML=
-      errorBox(e.message||'The championship is not available right now.');}
+      if(state.locked){
+        const fresh=await loadRound();
+        const verified=Model.championship(fresh);
+        if(!verified.locked||verified.weekId!==state.weekId||fresh?.current?.round?.id!==state.round.id||
+            fresh?.current?.revision!==data.current?.revision){
+          picks=null;prob=null;
+        }
+        data=fresh;
+      }
+      if(request!==openChampionshipTicket||viewer!==user())return;
+      const html=matchupHtml({...bundle.model,postseason:data},prob,picks);
+      const old=box.querySelector('.finals-shell');
+      if(old&&html===lastChampionshipHtml)return;
+      const filter=old?.querySelector('input[name="finals-filter"]:checked');
+      const focused=filter&&document.activeElement===filter;
+      box.innerHTML=html;
+      lastChampionshipHtml=html;
+      const next=box.querySelector('.finals-shell');
+      if(filter&&old.dataset.finalsWeek===next?.dataset.finalsWeek&&old.dataset.finalsPhase===next?.dataset.finalsPhase){
+        const replacement=next.querySelector('input[value="'+filter.value+'"]');
+        if(replacement){replacement.checked=true;if(focused)replacement.focus({preventScroll:true});}
+      }
+    }catch(error){if(request===openChampionshipTicket&&viewer===user())box.innerHTML=
+      errorBox(error.message||'The championship is not available right now.');}
   }
   function shareReport(model){
     const leader=model.rankings[0];
@@ -455,7 +410,7 @@
     if(t.dataset.lxProfile){window.openPlayerProfile?.(t.dataset.lxProfile);return;}
     if(t.dataset.lxPage){nav(t.dataset.lxPage);return;}
     if(t.dataset.lxOpenNews){window.LeagueNews?.navigate?.();return;}
-    if(t.dataset.lxRefresh){
+    if(t.dataset.lxRefresh!==undefined){
       const active=['awards','studio','championship'].find(id=>!hide(id));
       if(active==='awards')renderAwards(true);
       if(active==='studio')renderStudio(true);

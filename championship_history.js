@@ -6,7 +6,6 @@
   if(!History||!Forecast)return;
   const $=id=>document.getElementById(id);
   const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const PALETTE=['#22c55e','#3b82f6','#f97316','#a855f7','#eab308','#ef4444','#14b8a6','#ec4899'];
   const cache=new Map();
   let token=0,worker=null,lastKey='',selectedIndex=null,selectedManual=false;
   let hidden=new Set(),latest=null,latestTimeline=null,latestSignature='';
@@ -51,7 +50,7 @@
       (progress?'<div class="ch-history-progress">'+escape(progress)+'</div>':'');
   }
   function colors(data){
-    return Object.fromEntries(data.ids.map((id,index)=>[id,PALETTE[index%PALETTE.length]]));
+    return Object.fromEntries(data.ids.map(id=>[id,window.MemberNames.color({id,name:data.names[id]})]));
   }
   function makeSvg(data,points,index){
     const n=points.length;
@@ -233,6 +232,7 @@
     const node=ensure(parent);
     const requestId=++token;
     const seasonId=typeof week!=='undefined'?week?.season_id:null;
+    profiles.forEach(p=>window.MemberNames.color(p));
     const timeline=History.buildTimeline({profiles,weeks,scores,seasonId,regularWeekCount:20});
     if(timeline.kind!=='ready'){
       lastKey='';latest=null;setMessage(node,timeline.reason||'Published weekly scores unavailable.');

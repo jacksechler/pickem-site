@@ -223,20 +223,16 @@
    const entries=data?.entries||[];
    const currentRound=Number(round?.round_number)||0;
    const final=entries.find(e=>e.status==='champion');
-   if(data?.settings?.status==='complete'&&final)
-     return {kind:'official',champion:final,
-       finalists:(c?.rows||[]).filter(r=>r.user_id===final.user_id||
-         r.status_after==='runner_up'||r.status_after==='champion'),
-       round,label:'Official League Champion'};
    if(currentRound!==4)return {kind:'upcoming',
      roundNumber:currentRound,round,status:data?.settings?.status||'scheduled',
      finalists:[],reason:'The championship matchup is determined only after the semifinals are officially finalized.'};
    const rows=c?.rows||[];
    if(rows.length!==2)return {kind:'unavailable',reason:'The championship field is not finalized.'};
-   const total=row=>num(row.cumulative_after);
+   const total=row=>num(row.round_correct)??num(row.cumulative_after);
    const left=num(c.question_count),done=num(c.decided_count),remaining=
      left!==null&&done!==null&&done<=left&&done>=0?left-done:null;
-   const ready=c.locked===true,official=round.status==='finalized';
+   const official=round.status==='finalized';
+   const ready=c.locked===true||official;
    const sortedRows=[...rows].sort((a,b)=>Number(a.round_rank)-Number(b.round_rank));
    let mathematical=null;
    const a=sortedRows[0],b=sortedRows[1];
@@ -253,9 +249,9 @@
    return {kind:official?'official':'live',finalists:sortedRows,round,
      locked:ready,remaining,decided:done,totalQuestions:left,mathematical,
      verdict,tiebreakerPending:!!c.tiebreaker_pending,weekId:c.week?.id||round.week_id||null,
-     official,champion:official?entries.find(e=>e.status==='champion')||null:null};
+     official,champion:official?(final||rows.find(r=>r.status_after==='champion')||null):null};
  }
- function decidingPicks(questions=[],picks=[],finalists=[],weekId=null){
+ function championshipPicks(questions=[],picks=[],finalists=[],weekId=null){
    if(finalists.length!==2||!weekId)return [];
    const [a,b]=finalists.map(r=>r.user_id);
    const byId=new Map(picks.filter(p=>p.week_id===weekId&&(p.user_id===a||p.user_id===b))
@@ -263,12 +259,15 @@
    return questions.filter(q=>q.week_id===weekId&&q.counts_for_score!==false&&q.id)
      .map(q=>{
        const first=byId.get(q.id+':'+a),second=byId.get(q.id+':'+b);
-       if(first===undefined||second===undefined||same(first,second))return null;
        return {id:q.id,prompt:q.prompt||q.title||'Scored question',sport:q.sport||'Pick',
-         first,second,result:q.result,decided:q.result!==null&&q.result!==undefined,
-         firstCorrect:q.result!==null&&q.result!==undefined&&same(first,q.result),
-         secondCorrect:q.result!==null&&q.result!==undefined&&same(second,q.result)};
-     }).filter(Boolean);
+         first,second,answers:{[a]:first,[b]:second},split:!same(first??null,second??null),
+         result:q.result,decided:q.result!==null&&q.result!==undefined,
+         firstCorrect:q.result!=null&&same(first,q.result),
+         secondCorrect:q.result!=null&&same(second,q.result)};
+     });
  }
- return {build,clean,headToHead,selectWeek,studio,championship,decidingPicks,rarePickLedger};
+ function decidingPicks(questions,picks,finalists,weekId){
+   return championshipPicks(questions,picks,finalists,weekId).filter(q=>q.split&&q.first!=null&&q.second!=null);
+ }
+ return {build,clean,headToHead,selectWeek,studio,championship,championshipPicks,decidingPicks,rarePickLedger};
 });

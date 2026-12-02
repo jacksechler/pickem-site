@@ -192,3 +192,5 @@ body.clean-ui [hidden] { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .clean-ui *, .clean-ui *::before, .clean-ui *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }
+
+.member-team-dot {display:inline-block;width:.62em;height:.62em;flex:none;margin-inline-end:.48em;border-radius:50%;vertical-align:.04em;}

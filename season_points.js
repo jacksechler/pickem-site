@@ -1,7 +1,6 @@
 // Published regular-season totals, accumulated chronologically.
 (() => {
   const host=document.getElementById('seasonPointsGraph');
-  const colors=['#67c5ff','#f7ce70','#fa829c','#68dfb6','#bf9bff','#ff9d64','#b8db65','#e5e9f2'];
   const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let request=0,series=[],weeks=[],selected=0,hidden=new Set();
   const format=value=>Number(value.toFixed(2)).toLocaleString();
@@ -44,10 +43,10 @@
       const ids=new Set(weeks.map(w=>w.id));
       const relevant=scores.filter(s=>ids.has(s.week_id));
       const users=new Set(relevant.map(s=>s.user_id));
-      series=profiles.filter(p=>users.has(p.id)).map((p,i)=>{
+      series=profiles.filter(p=>users.has(p.id)).map(p=>{
         let total=0;
         const gains=weeks.map(w=>Number(relevant.find(s=>s.user_id===p.id&&s.week_id===w.id)?.total_points||0));
-        return {id:p.id,name:window.MemberNames?.full(p)||p.display_name||p.username,color:colors[i%colors.length],gains,values:[0,...gains.map(gain=>total+=gain)]};
+        return {id:p.id,name:window.MemberNames?.full(p)||p.display_name||p.username,color:window.MemberNames.color(p),gains,values:[0,...gains.map(gain=>total+=gain)]};
       });
       selected=Math.max(0,weeks.length-1);draw();
     }catch(e){if(token===request)host.innerHTML='<h2>Season points tracker</h2><p>Could not load the graph.</p><button type="button" id="retrySeasonGraph">Retry</button>';host.querySelector('#retrySeasonGraph')?.addEventListener('click',load);}

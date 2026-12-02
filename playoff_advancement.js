@@ -23,8 +23,7 @@
     #playoffBox .ps-odds-rate{font-weight:950;font-size:23px;color:#f2c66e;font-variant-numeric:tabular-nums;white-space:nowrap}
     #playoffBox .ps-odds-metric.risk .ps-odds-rate{color:#ff929e}
     #playoffBox .ps-odds-bar{height:7px;background:#2b3b50;border-radius:8px;overflow:hidden;margin:7px 0 0}
-    #playoffBox .ps-odds-fill{display:block;height:100%;background:linear-gradient(90deg,#7b6a46,#f3c96b);border-radius:8px}
-    #playoffBox .ps-odds-metric.risk .ps-odds-fill{background:linear-gradient(90deg,#873344,#f07888)}
+    #playoffBox .ps-odds-fill{display:block;height:100%;background:var(--member-color);border-radius:8px}
     #playoffBox .ps-odds-note{font-size:12px;color:#b9c6d8;line-height:1.55;margin:12px 0 0}
     #playoffBox .ps-odds-note strong{color:#e7bf72}
     @media(max-width:590px){#playoffBox .ps-odds-list{grid-template-columns:1fr}#playoffBox .ps-odds{padding:13px}}
@@ -134,7 +133,7 @@
       const advance=advanced?adv.odds?.[row.user_id]:undefined;
       const crown=forecast?title.titleOdds?.[row.user_id]:undefined;
       const mine=row.user_id===session?.user?.id;
-      return '<div class="ps-odds-item'+(mine?' mine':'')+'"><div class="ps-odds-name">'+escape(row.display_name)+(mine?' · YOU':'')+'</div><div class="ps-odds-metrics">'+
+      return '<div class="ps-odds-item'+(mine?' mine':'')+'" style="--member-color:'+window.MemberNames.color(row)+'"><div class="ps-odds-name">'+window.MemberNames.marker(row)+escape(row.display_name)+(mine?' · YOU':'')+'</div><div class="ps-odds-metrics">'+
         metric('Chance to advance',advance,adv.kind==='official','advance')+
         metric('Win it all',crown,title?.kind==='official','title')+'</div><p class="ps-odds-note">Seed #'+escape(row.seed)+'</p></div>';
     }).join('')+'</div>';

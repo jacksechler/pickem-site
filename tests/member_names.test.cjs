@@ -40,7 +40,7 @@ test('member display formatting has no effects on the actual login identity',()=
 });
 test('member name formatter loads before other league rendering scripts',()=>{
   const page=read('index.html');
-  const name=page.indexOf('member_names.js?v=1');
+  const name=page.indexOf('member_names.js?v=2');
   const auth=page.indexOf('auth_session.js?v=1');
   const history=page.indexOf('history_profiles.js?v=8');
   assert.ok(name>0&&name<auth&&auth<history);
@@ -76,4 +76,20 @@ test('account credentials and player slot usernames are still unmodified',()=>{
   assert.match(home,/function normalizeUsername\(v\)/);
   assert.match(home,/username\+'@pickem\.test'/);
   assert.match(home,/JSON\.stringify\(\{display_name:name,username\}\)/);
+});
+
+test('the eight team colors are distinct and follow the member through every round',()=>{
+  const roster=Object.entries(Names.knownNames);
+  const palette=roster.map(([username])=>Names.color({username}));
+  assert.equal(new Set(palette).size,8);
+  for(const [username,name] of roster.slice().reverse()){
+    const id='color-test-'+username,expected=Names.color({username});
+    assert.match(expected,/^#[A-F0-9]{6}$/);
+    assert.equal(Names.color({display_name:name.split(' ')[0]}),expected);
+    Names.full({id,username,display_name:'Different nickname'});
+    assert.equal(Names.color({user_id:id,display_name:'Different nickname',seed:8}),expected);
+    assert.equal(Names.color({id,name,seed:1}),expected);
+    assert.ok(Names.marker({user_id:id}).includes(expected));
+  }
+  assert.equal(Names.color({id:'future-account',name:'Someone'}),Names.color({user_id:'future-account',display_name:'New name'}));
 });

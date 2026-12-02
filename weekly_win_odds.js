@@ -19,7 +19,7 @@
     .wo-odds .wo-name{font-size:16px;font-weight:850;overflow-wrap:anywhere;margin:9px 0 6px}
     .wo-odds .wo-pct{font-size:clamp(25px,4vw,36px);font-weight:950;color:#f4cf83;font-variant-numeric:tabular-nums;line-height:1.12}
     .wo-odds .wo-track{height:7px;border-radius:7px;background:#334259;overflow:hidden;margin:11px 0 8px}
-    .wo-odds .wo-fill{display:block;height:100%;background:linear-gradient(90deg,#a77b35,#f3cc77);border-radius:7px}
+    .wo-odds .wo-fill{display:block;height:100%;background:var(--member-color);border-radius:7px}
     .wo-odds .wo-meta{font-size:11px;color:#b6c3d5}
     .wo-odds .wo-help{font-size:12px;line-height:1.5;color:#b2c0d4;margin:13px 0 0}
     .wo-odds .wo-pending{line-height:1.5;color:#bfcede;margin:8px 0 0}
@@ -57,7 +57,7 @@
     html+='<div class="wo-top">'+prediction.players.slice(0,3).map((p,i)=>{
       const pct=official?Number(p.probability).toFixed(0):Number(p.probability).toFixed(1);
       const person=names[p.id]||'League member';
-      return '<div class="wo-card'+(p.id===session?.user?.id?' mine':'')+'"><span class="wo-rank">'+(official?'FINISH #'+p.placement:'#'+(i+1)+' WIN CHANCE')+'</span><div class="wo-name">'+escape(person)+(p.id===session?.user?.id?' · YOU':'')+'</div><strong class="wo-pct">'+pct+'%</strong><div class="wo-track"><span class="wo-fill" style="width:'+Math.max(0,Math.min(100,Number(p.probability)))+'%"></span></div><div class="wo-meta">'+(official?(p.placement===1?'Official weekly winner':'Week finished'):(p.correct+' correct so far'))+'</div></div>';
+      return '<div class="wo-card'+(p.id===session?.user?.id?' mine':'')+'" style="--member-color:'+window.MemberNames.color({id:p.id,name:person})+'"><span class="wo-rank">'+(official?'FINISH #'+p.placement:'#'+(i+1)+' WIN CHANCE')+'</span><div class="wo-name">'+window.MemberNames.marker({id:p.id,name:person})+escape(person)+(p.id===session?.user?.id?' · YOU':'')+'</div><strong class="wo-pct">'+pct+'%</strong><div class="wo-track"><span class="wo-fill" style="width:'+Math.max(0,Math.min(100,Number(p.probability)))+'%"></span></div><div class="wo-meta">'+(official?(p.placement===1?'Official weekly winner':'Week finished'):(p.correct+' correct so far'))+'</div></div>';
     }).join('')+'</div>';
     if(official){
       html+='<p class="wo-help">Final published week. Official first-place ties each count as a weekly win; other members have a 0% chance because the week has finished.</p>';

@@ -13,7 +13,7 @@
   .lc-list{display:grid;gap:9px}.lc-item{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #2b4160;align-items:center}.lc-item:last-child{border-bottom:0}
   .lc-sub{font-size:12px;color:#aebfd5;margin-top:4px}.lc-tag{font-size:11px;color:#e9bd70;font-weight:800;letter-spacing:.04em}
   .lc-split{display:grid;grid-template-columns:1.15fr 1fr;gap:14px}.lc-action{border:1px solid #bc9253;border-radius:10px;background:#332c25;color:#f6ca78;padding:9px 12px;cursor:pointer;font-weight:800}
-  .lc-bar{height:7px;background:#293a51;border-radius:10px;overflow:hidden;margin-top:6px}.lc-bar span{display:block;height:100%;background:#e8b965}
+  .lc-bar{height:7px;background:#293a51;border-radius:10px;overflow:hidden;margin-top:6px}.lc-bar span{display:block;height:100%;background:var(--member-color)}
   .lc-crown{border-color:#97733c;background:linear-gradient(130deg,#302b28,#14223a 75%)}
   .lc-crown-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
   .lc-crown-top h3{font-size:21px;margin:0;color:#f2c77b}.lc-crown-pill{padding:5px 8px;border:1px solid #97733c;border-radius:6px;font-weight:850;font-size:10px;letter-spacing:.07em;color:#f2cc83}
@@ -94,7 +94,7 @@
     const ranked=d.rank.slice().sort((a,b)=>f.titleOdds[b.id]-f.titleOdds[a.id]||a.name.localeCompare(b.name));
     html+='<div class="lc-crown-grid">'+ranked.map((x,i)=>{
       const pct=Number(f.titleOdds[x.id]||0);
-      return '<div class="lc-crown-row'+(x.id===session?.user?.id?' mine':'')+'"><div class="lc-crown-line"><b>#'+(i+1)+' '+esc2(x.name)+(x.id===session?.user?.id?' · YOU':'')+'</b><strong class="lc-crown-rate">'+pct.toFixed(f.kind==='official'?0:1)+'%</strong></div><div class="lc-bar"><span style="width:'+Math.max(0,Math.min(100,pct))+'%"></span></div></div>';
+      return '<div class="lc-crown-row'+(x.id===session?.user?.id?' mine':'')+'" style="--member-color:'+window.MemberNames.color(x)+'"><div class="lc-crown-line"><b>#'+(i+1)+' '+esc2(x.name)+(x.id===session?.user?.id?' · YOU':'')+'</b><strong class="lc-crown-rate">'+pct.toFixed(f.kind==='official'?0:1)+'%</strong></div><div class="lc-bar"><span style="width:'+Math.max(0,Math.min(100,pct))+'%"></span></div></div>';
     }).join('')+'</div>';
     if(f.kind==='official')html+='<p class="lc-crown-note">The championship is official. The winner has a 100% chance because the title has been awarded.</p>';
     else if(playoff)html+='<p class="lc-crown-note"><strong>'+f.samples.toLocaleString()+' simulated playoff finishes.</strong> Based on the current playoff totals, completed results, locked picks when available, and the remaining elimination rounds. Future results are estimates.</p>';
@@ -139,7 +139,7 @@
     html+='</div></section></div>';
     html+='<div class="lc-split"><section class="lc-section"><h3>📊 Projected Seeding</h3>';
     if(p){html+='<p class="lc-sub">Projected regular-season seed probabilities from the same '+p.samples.toLocaleString()+' full-season simulations ('+p.remaining+' unscored cards). All eight make the playoffs.</p>';
-      html+=d.rank.map(x=>{const a=p.counts[x.id],first=Math.round(100*a[0]/p.samples),top3=Math.round(100*a.slice(0,3).reduce((s,n)=>s+n,0)/p.samples);return '<div class="lc-item"><div style="flex:1"><b>'+esc2(x.name)+'</b><div class="lc-sub">'+first+'% top seed · '+top3+'% top 3</div><div class="lc-bar"><span style="width:'+top3+'%"></span></div></div></div>';}).join('');
+      html+=d.rank.map(x=>{const a=p.counts[x.id],first=Math.round(100*a[0]/p.samples),top3=Math.round(100*a.slice(0,3).reduce((s,n)=>s+n,0)/p.samples);return '<div class="lc-item" style="--member-color:'+window.MemberNames.color(x)+'"><div style="flex:1"><b>'+esc2(x.name)+'</b><div class="lc-sub">'+first+'% top seed · '+top3+'% top 3</div><div class="lc-bar"><span style="width:'+top3+'%"></span></div></div></div>';}).join('');
     }else html+='<p class="muted">Seed projections activate after at least three scored regular-season cards and enough historical results. Everyone qualifies for the playoffs; seeding is what matters.</p>';
     html+='</section><section class="lc-section"><h3>⚔️ Rivalries</h3><p class="lc-sub">Head-to-head weekly scores. Ties are recorded as ties; these records do not change league scoring.</p>';
     const rivals=d.rank.filter(x=>x.id!==session.user.id).map(x=>{let wins=0,losses=0,ties=0;for(const w of d.scoredWeeks){const a=d.byWeek.get(w.id).find(s=>s.user_id===session.user.id),b=d.byWeek.get(w.id).find(s=>s.user_id===x.id);if(!a||!b)continue;const delta=Number(a.total_points)-Number(b.total_points);if(delta>0)wins++;else if(delta<0)losses++;else ties++;}return {name:x.name,wins,losses,ties};});

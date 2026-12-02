@@ -15,7 +15,7 @@ const scores=profiles.map((p,i)=>({
 const questions=[{id:'q1',week_id:'w1',prompt:'Who won?',result:'Home',sport:'NFL',counts_for_score:true}];
 const picks=profiles.map((p,i)=>({week_id:'w1',question_id:'q1',user_id:p.id,answer:i===0?'Home':'Away'}));
 const data=()=>Model.build({profiles,weeks:published,scores,questions,picks,seasonId:'s1'});
-function setup({locked=false,finalists=false}={}){
+function setup({locked=false,finalists=false,submitted=['p0','p1']}={}){
   const ids=['app','home','awards','awardsBox','studio','studioBox','championship','championshipBox','player','playerBox'];
   const listeners={};
   const nodes=Object.fromEntries(ids.map(id=>[id,{
@@ -42,6 +42,7 @@ function setup({locked=false,finalists=false}={}){
     if(url.startsWith('profiles?'))return profiles;
     if(url.startsWith('weeks?'))return published;
     if(url.startsWith('week_scores?'))return scores;
+    if(url.startsWith('submissions?'))return submitted.map(user_id=>({user_id}));
     if(url.startsWith('questions?')){
       if(url.includes('week_id=eq.final'))return [{id:'f1',week_id:'final',prompt:'Title winner?',result:null,
         counts_for_score:true}];
@@ -55,12 +56,12 @@ function setup({locked=false,finalists=false}={}){
     }
     throw Error('Unknown query '+url);
   }
-  const window={LeagueExtrasModel:Model,
+  const window={LeagueExtrasModel:Model,ChampionshipScoreboard:require('../championship_scoreboard.js'),
     Postseason:{load:async()=>post},
     PlayoffAdvancement:{getChampionship:async()=>({kind:'estimate',titleOdds:{p0:55,p1:45}})},
     showPage:id=>nav.push(id),
     renderHome(){},
-    MemberNames:{full:p=>p.display_name||p.username},
+    MemberNames:require('../member_names.js'),
     openPlayerProfile:id=>nav.push('player:'+id),
     LeagueNews:{navigate:()=>nav.push('news')}
   };
@@ -76,8 +77,8 @@ test('site wires all four pages and loads their code after Postseason',()=>{
     assert.match(html,new RegExp('id="'+key+'" class="page hidden"'));
     assert.match(html,new RegExp('id="'+key+'Box"'));
   }
-  assert.ok(html.indexOf('league_extras_model.js?v=3')>html.indexOf('postseason.js?'));
-  assert.ok(html.indexOf('league_extras.js?')>html.indexOf('league_extras_model.js?v=3'));
+  assert.ok(html.indexOf('league_extras_model.js?v=4')>html.indexOf('postseason.js?'));
+  assert.ok(html.indexOf('league_extras.js?')>html.indexOf('league_extras_model.js?v=4'));
   assert.match(html,/league_extras\.css\?v=2/);
 });
 test('awards page renders verified current records, not fake champions',async()=>{
@@ -114,18 +115,19 @@ test('finalists are displayed before lock without fetching their private answers
   const s=h.nodes.championshipBox.innerHTML;
   assert.match(s,/Member 1/);
   assert.match(s,/Member 2/);
-  assert.match(s,/55\.0%/);
+  assert.match(s,/55%/);
+  assert.equal((s.match(/finals points">0<\/strong>/gi)||[]).length,2);
   assert.match(s,/private until the championship card locks/);
   assert.equal(h.calls.some(q=>q.includes('week_id=eq.final')),false);
 });
 test('after lock, contrasting finals picks are displayed and marked undecided',async()=>{
   const h=setup({finalists:true,locked:true});await h.window.LeagueExtras.renderChampionship();
   const s=h.nodes.championshipBox.innerHTML;
-  assert.match(s,/Biggest Remaining Picks/);
+  assert.match(s,/Pick comparison/);
   assert.match(s,/Title winner\?/);
   assert.match(s,/A<\/b>/);
   assert.match(s,/B<\/b>/);
-  assert.match(s,/Result not yet recorded/);
+  assert.match(s,/Pending/);
   assert.ok(h.calls.some(q=>q.includes('week_id=eq.final')));
 });
 test('studio and awards only retrieve the published regular-season pick archive',async()=>{
@@ -156,4 +158,55 @@ test('home shortcut links are interactive and respect the existing page router',
   const h=setup();
   h.window.renderHome();
   assert.match(h.nodes.home.innerHTML,/./); // home container accepts a DOM child, below assertion tracks fallback mock
+});
+
+test('finalist colors, scores and pick columns stay with the same person when the lead swaps',()=>{
+  const Names=require('../member_names.js'),Board=require('../championship_scoreboard.js');
+  const post=setup({finalists:true,locked:true}).post;
+  const rows=post.current.rows;
+  for(const [i,name] of ['Klay Funovits','Jack Sechler'].entries()){
+    Object.assign(rows[i],{display_name:name,round_correct:i+5,cumulative_after:125+i,round_tiebreaker_answer:i?51:47});
+  }
+  post.current.question_count=10;post.current.decided_count=7;
+  post.current.week={id:'final',tiebreaker_prompt:'Total points?',tiebreaker_result:null};
+  const model={postseason:post,members:[]}, render=()=>Board.render(model,Model.championship(post),null,null);
+  const palette='--f-a:'+Names.color('Klay Funovits')+';--f-b:'+Names.color('Jack Sechler');
+  assert.ok(render().includes(palette));assert.match(render(),/Jack leads by 1/);
+  rows[0].round_correct=7;rows[0].round_rank=1;rows[1].round_rank=2;rows.reverse();
+  assert.ok(render().includes(palette));assert.match(render(),/Klay leads by 1/);
+  assert.doesNotMatch(render(),/>125<|>126</);
+  const before=JSON.stringify(post);
+  render();assert.equal(JSON.stringify(post),before);
+});
+
+test('a tied final keeps its pick counts and records the official tiebreaker or seed decision',()=>{
+  const Board=require('../championship_scoreboard.js');
+  const post=setup({finalists:true,locked:true}).post;
+  post.current.week={id:'final',tiebreaker_result:0};
+  post.current.decided_count=post.current.question_count=10;
+  post.current.rows.forEach(r=>Object.assign(r,{round_correct:5,round_tiebreaker_answer:1}));
+  const render=()=>Board.render({postseason:post,members:[]},Model.championship(post),null,null);
+  assert.match(render(),/awaiting confirmation/);assert.doesNotMatch(render(),/League champion/);
+  post.settings.status='complete';post.current.round.status='finalized';post.entries[0].status='champion';
+  assert.match(render(),/wins on the higher seed/);assert.match(render(),/10 of 10/);assert.match(render(),/Actual · 0/);
+  post.current.rows[0].round_tiebreaker_answer=0;
+  assert.match(render(),/wins on the tiebreaker/);assert.match(render(),/\(0 away\)/);
+});
+
+test('only submitted finalists have choices on the comparison card',async()=>{
+  const h=setup({finalists:true,locked:true,submitted:['p0']});
+  await h.window.LeagueExtras.renderChampionship();
+  const html=h.nodes.championshipBox.innerHTML;
+  assert.match(html,/No pick/);assert.match(html,/>A<\/b>/);assert.doesNotMatch(html,/>B<\/b>/);
+  assert.ok(h.calls.filter(url=>url.startsWith('picks?week_id=eq.final')).every(url=>url.includes('user_id=in.(p0,p1)')));
+});
+test('reopening a final while the comparison is loading hides all submitted answers',async()=>{
+  const h=setup({finalists:true,locked:true});
+  h.window.Postseason.load=async()=>{
+    if(h.calls.some(url=>url.startsWith('picks?week_id=eq.final')))h.post.current.locked=false;
+    return h.post;
+  };
+  await h.window.LeagueExtras.renderChampionship();
+  assert.match(h.nodes.championshipBox.innerHTML,/private until the championship card locks/);
+  assert.doesNotMatch(h.nodes.championshipBox.innerHTML,/Title winner\?|>A<\/b>/);
 });

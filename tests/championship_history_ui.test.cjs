@@ -38,7 +38,7 @@ function boot(){
       return id==='championshipHistoryBox'?historyNode:elements[id]||null;
     }
   };
-  const window={ChampionshipHistoryModel:History,ChampionshipOddsModel:Forecast};
+  const window={MemberNames:require('../member_names.js'),ChampionshipHistoryModel:History,ChampionshipOddsModel:Forecast};
   const context={window,document,console,setTimeout,
     session:{user:{id:'p0'}},
     week:{season_id:'s'}};
@@ -53,7 +53,7 @@ test('history scripts and stylesheet load after the shared championship model',(
   const ui=html.indexOf('championship_history.js?');
   assert.ok(model>0&&historyModel>model&&ui>historyModel);
   assert.match(html,/championship_history\.css\?v=2/);
-  assert.match(html,/stats_v2\.js\?v=10/);
+  assert.match(html,/stats_v2\.js\?v=11/);
 });
 test('standings source mounts history both before and after Week 1',()=>{
   const source=read('stats_v2.js');

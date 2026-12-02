@@ -70,7 +70,7 @@
         h += '<div class="card" style="padding:16px 18px;margin:10px 0">'+
           '<div style="display:flex;align-items:center;gap:14px">'+
             '<div style="width:38px;font-size:22px;font-weight:950;color:var(--muted)">#'+rank+'</div>'+
-            '<div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:950;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(profileName(player))+'</div></div>'+
+            '<div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:950;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+window.MemberNames.marker(player)+esc(profileName(player))+'</div></div>'+
             '<div style="text-align:right"><div style="font-size:27px;line-height:1;font-weight:950;color:var(--accent)">'+fmt(totals[id])+'</div><div class="mini">season pts</div></div>'+
           '</div>'+
           '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:15px;padding-top:13px;border-top:1px solid var(--line);text-align:center">'+
@@ -94,9 +94,7 @@
         currentIds.forEach(id=>rankHistory[id].push(ranks[id]||null));
       });
 
-      const palette = ['#22c55e','#3b82f6','#f97316','#a855f7','#eab308','#ef4444','#14b8a6','#ec4899'];
-      const stableIds = [...currentIds].sort((a,b)=>nameOfId(a).localeCompare(nameOfId(b)));
-      const colorOf = Object.fromEntries(stableIds.map((id,i)=>[id,palette[i%palette.length]]));
+      const colorOf=Object.fromEntries(profiles.map(p=>[p.id,window.MemberNames.color(p)]));
       const W=760,H=390,L=44,R=22,T=24,B=58;
       const PW=W-L-R, PH=H-T-B;
       const xAt = i => weeks.length===1 ? L+PW/2 : L+(i/(weeks.length-1))*PW;

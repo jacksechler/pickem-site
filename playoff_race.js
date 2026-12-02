@@ -72,7 +72,7 @@
       const kind=member.kind||'pending';
       const label=round.mode==='projected'?'Projected qualifier':labels[kind]||'Active';
       const score=member.total===null?'':number(member.total)+' pts';
-      return '<div class="ps-road-member '+statusClass(kind)+'"><div class="ps-road-member-top"><span class="ps-road-member-seed">SEED '+safe(member.seed??'—')+'</span><span class="ps-road-member-state">'+safe(label)+'</span></div><div class="ps-road-member-name">'+safe(member.name)+'</div><div class="ps-road-member-bottom"><span>'+safe(member.rank?'#'+member.rank:'')+'</span><b>'+safe(score)+'</b></div></div>';
+      return '<div class="ps-road-member '+statusClass(kind)+'"><div class="ps-road-member-top"><span class="ps-road-member-seed">SEED '+safe(member.seed??'—')+'</span><span class="ps-road-member-state">'+safe(label)+'</span></div><div class="ps-road-member-name">'+window.MemberNames.marker(member)+safe(member.name)+'</div><div class="ps-road-member-bottom"><span>'+safe(member.rank?'#'+member.rank:'')+'</span><b>'+safe(score)+'</b></div></div>';
     }).join('')+'</div>';
   }
   function roadHtml(road){
@@ -88,7 +88,7 @@
     html+='</div><div class="ps-road-detail" id="psRoadDetail">';
     if(selectedRound===5){
       if(road.champion){
-        html+='<div class="ps-road-spotlight"><div class="ps-road-eyebrow">OFFICIAL LEAGUE CHAMPION</div><h3>🏆 '+safe(road.champion.name)+'</h3><p>Seed #'+safe(road.champion.seed)+' · '+safe(number(road.champion.total))+' championship points</p></div>';
+        html+='<div class="ps-road-spotlight"><div class="ps-road-eyebrow">OFFICIAL LEAGUE CHAMPION</div><h3>🏆 '+window.MemberNames.marker(road.champion)+safe(road.champion.name)+'</h3><p>Seed #'+safe(road.champion.seed)+' · '+safe(number(road.champion.total))+' championship points</p></div>';
       }else html+='<div class="ps-road-spotlight upcoming"><div class="ps-road-eyebrow">THE FINISH LINE</div><h3>The championship is still ahead.</h3><p>The champion will appear here after the final round is officially finalized.</p></div>';
     }else{
       html+='<div class="ps-road-detail-head"><div><div class="ps-road-eyebrow">'+stageStatus(round)+(round.mode==='projected'?' · NOT OFFICIAL':'')+'</div><h3>'+safe(round.title)+'</h3><p>'+round.before+' contenders · Top '+round.after+' advance'+(round.startsOn?' · '+safe(date(round.startsOn))+'–'+safe(date(round.endsOn)):'')+'</p></div><span class="ps-road-count">'+round.before+' → '+round.after+'</span></div>';
@@ -103,7 +103,7 @@
     if(!selected)return '';
     const body=selected.reason;
     const tag=labels[selected.kind]||'Active';
-    return '<section class="ps-survival-focus '+statusClass(selected.kind)+'" aria-label="Selected member survival outlook"><div class="ps-survival-focus-head"><div><div class="ps-road-eyebrow">SURVIVAL OUTLOOK</div><h3>'+safe(selected.name)+'</h3></div><span class="ps-survival-label '+statusClass(selected.kind)+'">'+safe(tag)+'</span></div><div class="ps-survival-focus-stats"><div><small>'+(s.roundNumber===4?'Finals-week points':'Cumulative total')+'</small><strong>'+safe(number(selected.total))+'</strong></div><div><small>Current cut</small><strong>TOP '+s.cut+'</strong></div><div><small>Questions left</small><strong>'+safe(s.remaining===null?'—':s.remaining)+'</strong></div></div><p>'+safe(body)+'</p>'+(selected.mathematicallyCertain&&!selected.official?'<p class="ps-survival-math">Mathematically certain from current scores and remaining questions; still unofficial until the commissioner finalizes the round.</p>':'')+'</section>';
+    return '<section class="ps-survival-focus '+statusClass(selected.kind)+'" aria-label="Selected member survival outlook"><div class="ps-survival-focus-head"><div><div class="ps-road-eyebrow">SURVIVAL OUTLOOK</div><h3>'+window.MemberNames.marker(selected)+safe(selected.name)+'</h3></div><span class="ps-survival-label '+statusClass(selected.kind)+'">'+safe(tag)+'</span></div><div class="ps-survival-focus-stats"><div><small>'+(s.roundNumber===4?'Finals-week points':'Cumulative total')+'</small><strong>'+safe(number(selected.total))+'</strong></div><div><small>Current cut</small><strong>TOP '+s.cut+'</strong></div><div><small>Questions left</small><strong>'+safe(s.remaining===null?'—':s.remaining)+'</strong></div></div><p>'+safe(body)+'</p>'+(selected.mathematicallyCertain&&!selected.official?'<p class="ps-survival-math">Mathematically certain from current scores and remaining questions; still unofficial until the commissioner finalizes the round.</p>':'')+'</section>';
   }
   function survivalHtml(s){
     if(s.kind==='unavailable')return '';
@@ -116,7 +116,7 @@
       const active=r.id===selected?.id,me=r.id===viewerId();
       const rank=r.rank?'#'+r.rank:'—';
       return (i===s.cut?'<div class="ps-survival-cut">ADVANCEMENT CUT · TOP '+s.cut+'</div>':'')+
-        '<button type="button" class="ps-survival-row '+statusClass(r.kind)+(active?' selected':'')+'" data-survival-member="'+safe(r.id)+'" aria-pressed="'+active+'"><span class="ps-survival-rank">'+safe(rank)+'</span><span class="ps-survival-name"><b>'+safe(r.name)+(me?' · YOU':'')+'</b><small>Seed #'+safe(r.seed??'—')+'</small></span><span class="ps-survival-points">'+safe(number(r.total))+' <small>PTS</small></span><span class="ps-survival-label '+statusClass(r.kind)+'">'+safe(labels[r.kind]||'Active')+'</span></button>';
+        '<button type="button" class="ps-survival-row '+statusClass(r.kind)+(active?' selected':'')+'" data-survival-member="'+safe(r.id)+'" aria-pressed="'+active+'"><span class="ps-survival-rank">'+safe(rank)+'</span><span class="ps-survival-name"><b>'+window.MemberNames.marker(r)+safe(r.name)+(me?' · YOU':'')+'</b><small>Seed #'+safe(r.seed??'—')+'</small></span><span class="ps-survival-points">'+safe(number(r.total))+' <small>PTS</small></span><span class="ps-survival-label '+statusClass(r.kind)+'">'+safe(labels[r.kind]||'Active')+'</span></button>';
     }).join('')+'</div>'+selectedSituation(s,selected);
     html+='<p class="ps-survival-footnote">Mathematically clinched / cannot advance uses the maximum points each opponent could still earn. All other statuses are projections; tiebreakers and future answers can change the cut. Official eliminations happen only when the commissioner finalizes a round.</p></section>';
     return html;
