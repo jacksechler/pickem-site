@@ -39,13 +39,13 @@
 .finals-arena::before,.finals-arena::after {content:"";position:absolute;pointer-events:none;z-index:-1}
 .finals-arena::before {inset:0;background:repeating-linear-gradient(116deg,transparent 0 41px,#efecda0c 42px,transparent 43px 88px);mask-image:linear-gradient(90deg,#0009,transparent 39%,transparent 61%,#000c)}
 .finals-arena::after {inset:0;background:linear-gradient(90deg,var(--f-a),#c7b47f55 49%,var(--f-b)) top/100% 2px no-repeat,linear-gradient(0deg,#010c1040,transparent 28%)}
-.finals-side {min-width:0;display:flex;flex-direction:column;align-items:flex-start;position:relative}
+.finals-side {min-width:0;align-self:stretch;display:flex;flex-direction:column;align-items:flex-start;position:relative}
 .finals-side-0 {--side:var(--f-a)} .finals-side-1 {--side:var(--f-b);align-items:flex-end;text-align:right}
 .finals-seed {color:var(--side);font-size:12px;display:flex;align-items:center;gap:7px}
 .finals-seed i {height:8px;width:13px;background:repeating-linear-gradient(90deg,var(--side) 0 3px,transparent 3px 5px);transform:skewX(-16deg)}
 .finals-side-1 .finals-seed i {order:1}
 .finals-shell .finals-side h2 {color:var(--f-ink);font-size:clamp(24px,3.7cqi,43px);font-weight:740;letter-spacing:-.048em;line-height:1.12;margin:6px 0 4px;max-width:100%;overflow-wrap:anywhere}
-.finals-points {display:block;font-size:clamp(88px,13cqi,151px);font-weight:850;line-height:.92;letter-spacing:-.085em;padding-right:.07em;margin-left:-.052em;color:var(--f-ink);font-variant-numeric:tabular-nums lining-nums;text-shadow:0 4px 18px #0002}
+.finals-points {display:block;font-size:clamp(88px,13cqi,151px);font-weight:850;line-height:.92;letter-spacing:-.085em;padding-right:.07em;margin-top:auto;margin-left:-.052em;color:var(--f-ink);font-variant-numeric:tabular-nums lining-nums;text-shadow:0 4px 18px #0002}
 .finals-side-1 .finals-points {padding-right:0;margin-right:.01em}
 .finals-unit {color:var(--side);font-size:10px;margin:9px 0 0}
 .finals-center {height:100%;position:relative;display:grid;place-items:center;isolation:isolate}
