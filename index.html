@@ -198,7 +198,7 @@ async function createWeek(){try{const s=await db('seasons?year=eq.2026&select=id
 async function saveWeekSettings(){try{const lock=el('weekLock').value;if(!lock)return alert('Choose a lock date and time.');await db('weeks?id=eq.'+week.id,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({lock_at:new Date(lock).toISOString(),tiebreaker_prompt:el('tiePrompt').value.trim()})});await loadData();renderHome();renderCommissioner();alert('Week settings saved.');}catch(e){alert('Could not save week settings.');}}
 async function addQuestion(){const opts=el('qOptions').value.split(',').map(x=>x.trim()).filter(Boolean);if(!el('qPrompt').value.trim()||opts.length<2)return alert('Enter a question and at least two choices.');try{await db('questions',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({week_id:week.id,position:questions.length+1,sport:el('qSport').value,question_type:'Multiple Choice',prompt:el('qPrompt').value.trim(),answer_options:opts,counts_for_score:true})});await loadData();renderHome();renderCommissioner();}catch(e){alert('Could not add question.');}}
 </script>
-<script src="member_names.js?v=4"></script>
+<script src="member_names.js?v=5"></script>
 <script src="pick_review.js?v=1"></script>
 <script src="auth_session.js?v=1"></script>
 <script src="regular_scoring_core.js?v=3"></script>
@@ -215,7 +215,7 @@ async function addQuestion(){const opts=el('qOptions').value.split(',').map(x=>x
 <script src="potential_unicorn.js?v=3"></script>
 <script src="commissioner_admin_tools.js?v=4"></script>
 <script src="archived_week_editor.js?v=6"></script>
-<script src="app_update.js?v=59"></script>
+<script src="app_update.js?v=60"></script>
 <script src="quality_fixes.js?v=5"></script>
 <script src="gameday_model.js?v=3"></script>
 <script src="weekly_standings_v2.js?v=5"></script>

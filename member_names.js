@@ -11,7 +11,7 @@
     brodyravenstahl: {name:'Brody Ravenstahl', color:'#FFA05E'},
     chasecarulli:    {name:'Chase Carulli',    color:'#65D7C8'},
     evanlewis:       {name:'Evan Lewis',       color:'#A4D66F', fallbackColor:'#B59AFF'},
-    jacksongraham:   {name:'Jackson Graham',   color:'#FF82AC'},
+    jacksongraham:   {name:'Jackson Graham',   color:'#4D84FF', fallbackColor:'#FF82AC'},
     klayfunovits:    {name:'Klay Funovits',    color:'#B59AFF', fallbackColor:'#A4D66F'},
     lincolnconstant: {name:'Lincoln Constant', color:'#000000', fallbackColor:'#CFDAE8'}
   };

@@ -84,6 +84,8 @@ test('the eight team colors are distinct and follow the member through every rou
   assert.equal(new Set(palette).size,8);
   assert.equal(Names.color({username:'evanlewis'}),'#A4D66F');
   assert.equal(Names.color({username:'klayfunovits'}),'#B59AFF');
+  assert.equal(Names.color({username:'jacksongraham'}),'#4D84FF');
+  assert.equal(Names.color({username:'cadechristy'}),'#73ACFF');
   for(const [username,name] of roster.slice().reverse()){
     const id='color-test-'+username,expected=Names.color({username});
     assert.match(expected,/^#[A-F0-9]{6}$/);
