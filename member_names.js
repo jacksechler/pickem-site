@@ -13,7 +13,7 @@
     evanlewis:       {name:'Evan Lewis',       color:'#B59AFF'},
     jacksongraham:   {name:'Jackson Graham',   color:'#FF82AC'},
     klayfunovits:    {name:'Klay Funovits',    color:'#A4D66F'},
-    lincolnconstant: {name:'Lincoln Constant', color:'#CFDAE8'}
+    lincolnconstant: {name:'Lincoln Constant', color:'#000000', fallbackColor:'#CFDAE8'}
   };
   const players=Object.entries(roster);
   const fullNames=Object.fromEntries(players.map(([username,p])=>[username,p.name]));
@@ -37,10 +37,23 @@
     if(!value)return '#AEBAC6';
     let hash=0;
     for(const c of value)hash=(Math.imul(hash,31)+c.charCodeAt(0))>>>0;
-    return players[hash%players.length][1].color;
+    const fallback=players[hash%players.length][1];
+    return fallback.fallbackColor||fallback.color;
+  }
+  function teamStyle(person){
+    const tone=color(person);
+    const contrast=tone==='#000000'?';--member-edge:var(--black-team-edge);--member-ink:var(--black-team-ink);--member-chip:#000000':'';
+    return '--member-color:'+tone+contrast;
   }
   function marker(person){
-    return '<i class="member-team-dot" aria-hidden="true" style="background-color:'+color(person)+'"></i>';
+    return '<i class="member-team-dot" aria-hidden="true" style="'+teamStyle(person)+'"></i>';
+  }
+  // Keep the black stroke visible on dark charts, including flat lines.
+  function chartLine(tone,width,geometry,coordinates,opacity=1){
+    const shape=geometry==='points'?'polyline points':'path d';
+    const line='<'+shape+'="'+coordinates+'" fill="none" stroke-linejoin="round" stroke-linecap="round"';
+    const outline=tone==='#000000'?line+' aria-hidden="true" pointer-events="none" stroke="var(--black-team-edge)" stroke-width="'+(width+2)+'"/>':'';
+    return outline+line+' stroke="'+tone+'" stroke-width="'+width+'" opacity="'+opacity+'"/>';
   }
   const trim=value=>String(value||'').trim().replace(/\s+/g,' ');
   function full(input){
@@ -55,5 +68,5 @@
     // Avoid inventing a split for unknown concatenated usernames.
     return display||fullNames[key(username)]||username||'Member';
   }
-  return {full,first:full,color,marker,knownNames:Object.freeze({...fullNames})};
+  return {full,first:full,color,teamStyle,marker,chartLine,knownNames:Object.freeze({...fullNames})};
 });

@@ -94,7 +94,7 @@
     const ranked=d.rank.slice().sort((a,b)=>f.titleOdds[b.id]-f.titleOdds[a.id]||a.name.localeCompare(b.name));
     html+='<div class="lc-crown-grid">'+ranked.map((x,i)=>{
       const pct=Number(f.titleOdds[x.id]||0);
-      return '<div class="lc-crown-row'+(x.id===session?.user?.id?' mine':'')+'" style="--member-color:'+window.MemberNames.color(x)+'"><div class="lc-crown-line"><b>#'+(i+1)+' '+esc2(x.name)+(x.id===session?.user?.id?' · YOU':'')+'</b><strong class="lc-crown-rate">'+pct.toFixed(f.kind==='official'?0:1)+'%</strong></div><div class="lc-bar"><span style="width:'+Math.max(0,Math.min(100,pct))+'%"></span></div></div>';
+      return '<div class="lc-crown-row'+(x.id===session?.user?.id?' mine':'')+'" style="'+window.MemberNames.teamStyle(x)+'"><div class="lc-crown-line"><b>#'+(i+1)+' '+esc2(x.name)+(x.id===session?.user?.id?' · YOU':'')+'</b><strong class="lc-crown-rate">'+pct.toFixed(f.kind==='official'?0:1)+'%</strong></div><div class="lc-bar"><span style="width:'+Math.max(0,Math.min(100,pct))+'%"></span></div></div>';
     }).join('')+'</div>';
     if(f.kind==='official')html+='<p class="lc-crown-note">The championship is official. The winner has a 100% chance because the title has been awarded.</p>';
     else if(playoff)html+='<p class="lc-crown-note"><strong>'+f.samples.toLocaleString()+' simulated playoff finishes.</strong> Based on the current playoff totals, completed results, locked picks when available, and the remaining elimination rounds. Future results are estimates.</p>';
@@ -139,7 +139,7 @@
     html+='</div></section></div>';
     html+='<div class="lc-split"><section class="lc-section"><h3>📊 Projected Seeding</h3>';
     if(p){html+='<p class="lc-sub">Projected regular-season seed probabilities from the same '+p.samples.toLocaleString()+' full-season simulations ('+p.remaining+' unscored cards). All eight make the playoffs.</p>';
-      html+=d.rank.map(x=>{const a=p.counts[x.id],first=Math.round(100*a[0]/p.samples),top3=Math.round(100*a.slice(0,3).reduce((s,n)=>s+n,0)/p.samples);return '<div class="lc-item" style="--member-color:'+window.MemberNames.color(x)+'"><div style="flex:1"><b>'+esc2(x.name)+'</b><div class="lc-sub">'+first+'% top seed · '+top3+'% top 3</div><div class="lc-bar"><span style="width:'+top3+'%"></span></div></div></div>';}).join('');
+      html+=d.rank.map(x=>{const a=p.counts[x.id],first=Math.round(100*a[0]/p.samples),top3=Math.round(100*a.slice(0,3).reduce((s,n)=>s+n,0)/p.samples);return '<div class="lc-item" style="'+window.MemberNames.teamStyle(x)+'"><div style="flex:1"><b>'+esc2(x.name)+'</b><div class="lc-sub">'+first+'% top seed · '+top3+'% top 3</div><div class="lc-bar"><span style="width:'+top3+'%"></span></div></div></div>';}).join('');
     }else html+='<p class="muted">Seed projections activate after at least three scored regular-season cards and enough historical results. Everyone qualifies for the playoffs; seeding is what matters.</p>';
     html+='</section><section class="lc-section"><h3>⚔️ Rivalries</h3><p class="lc-sub">Head-to-head weekly scores. Ties are recorded as ties; these records do not change league scoring.</p>';
     const rivals=d.rank.filter(x=>x.id!==session.user.id).map(x=>{let wins=0,losses=0,ties=0;for(const w of d.scoredWeeks){const a=d.byWeek.get(w.id).find(s=>s.user_id===session.user.id),b=d.byWeek.get(w.id).find(s=>s.user_id===x.id);if(!a||!b)continue;const delta=Number(a.total_points)-Number(b.total_points);if(delta>0)wins++;else if(delta<0)losses++;else ties++;}return {name:x.name,wins,losses,ties};});

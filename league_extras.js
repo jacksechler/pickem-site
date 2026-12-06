@@ -46,7 +46,7 @@
         fmt(max*scale)+suffix+'</text>';
     }
     const d=values.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
-    content+='<path d="'+d+'" stroke="'+color+'" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+    content+=window.MemberNames.chartLine(color,3,'d',d);
     values.forEach((v,i)=>{
       const a=x(i),b=y(v);
       content+='<circle cx="'+a+'" cy="'+b+'" r="4.5" fill="'+color+'" stroke="#122139" stroke-width="2">'+

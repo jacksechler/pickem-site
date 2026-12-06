@@ -133,7 +133,7 @@
       const advance=advanced?adv.odds?.[row.user_id]:undefined;
       const crown=forecast?title.titleOdds?.[row.user_id]:undefined;
       const mine=row.user_id===session?.user?.id;
-      return '<div class="ps-odds-item'+(mine?' mine':'')+'" style="--member-color:'+window.MemberNames.color(row)+'"><div class="ps-odds-name">'+window.MemberNames.marker(row)+escape(row.display_name)+(mine?' · YOU':'')+'</div><div class="ps-odds-metrics">'+
+      return '<div class="ps-odds-item'+(mine?' mine':'')+'" style="'+window.MemberNames.teamStyle(row)+'"><div class="ps-odds-name">'+window.MemberNames.marker(row)+escape(row.display_name)+(mine?' · YOU':'')+'</div><div class="ps-odds-metrics">'+
         metric('Chance to advance',advance,adv.kind==='official','advance')+
         metric('Win it all',crown,title?.kind==='official','title')+'</div><p class="ps-odds-note">Seed #'+escape(row.seed)+'</p></div>';
     }).join('')+'</div>';

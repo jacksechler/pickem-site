@@ -34,7 +34,7 @@
   background:#192226;
   background:radial-gradient(ellipse at 3% 104%,color-mix(in srgb,var(--f-a) 14%,transparent),transparent 55%),
     radial-gradient(ellipse at 98% 104%,color-mix(in srgb,var(--f-b) 14%,transparent),transparent 55%),
-    linear-gradient(98deg,color-mix(in srgb,var(--f-a) 15%,#10191c),#1b2123 49%,color-mix(in srgb,var(--f-b) 17%,#15191b));
+    linear-gradient(98deg,var(--arena-start,color-mix(in srgb,var(--f-a) 15%,#10191c)),#1b2123 49%,var(--arena-end,color-mix(in srgb,var(--f-b) 17%,#15191b)));
 }
 .finals-arena::before,.finals-arena::after {content:"";position:absolute;pointer-events:none;z-index:-1}
 .finals-arena::before {inset:0;background:repeating-linear-gradient(116deg,transparent 0 41px,#efecda0c 42px,transparent 43px 88px);mask-image:linear-gradient(90deg,#0009,transparent 39%,transparent 61%,#000c)}
@@ -97,6 +97,14 @@
 .finals-compare:has(input[value=splits]:checked) .finals-pick-table tbody tr:not([data-featured]),
 .finals-compare:has(input[value=all]:checked) .finals-no-splits,
 .finals-compare:has(input[value=splits]:checked):has(.finals-no-splits) table {display:none}
+.finals-shell[data-black-side="0"] {--arena-start:#000}
+.finals-shell[data-black-side="1"] {--arena-end:#000}
+.finals-shell[data-black-side="0"] .finals-side-0,
+.finals-shell[data-black-side="1"] .finals-side-1 {--side:var(--black-team-ink)}
+.finals-shell[data-black-side="0"] .finals-choice .finals-check {color:var(--black-team-ink)}
+.finals-shell[data-black-side="0"] .finals-dot-0,
+.finals-shell[data-black-side="1"] .finals-dot-1,
+.finals-shell[data-black-side] .finals-odds-bar {outline:1px solid var(--black-team-edge)}
 @container finals (max-width:650px) {
   .finals-title {margin-bottom:13px;gap:5px;flex-wrap:wrap}
   .finals-series {font-size:9px}.finals-series i {width:18px;height:2px}

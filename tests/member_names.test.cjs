@@ -40,7 +40,7 @@ test('member display formatting has no effects on the actual login identity',()=
 });
 test('member name formatter loads before other league rendering scripts',()=>{
   const page=read('index.html');
-  const name=page.indexOf('member_names.js?v=2');
+  const name=page.indexOf('member_names.js?v=3');
   const auth=page.indexOf('auth_session.js?v=1');
   const history=page.indexOf('history_profiles.js?v=8');
   assert.ok(name>0&&name<auth&&auth<history);
@@ -92,4 +92,18 @@ test('the eight team colors are distinct and follow the member through every rou
     assert.ok(Names.marker({user_id:id}).includes(expected));
   }
   assert.equal(Names.color({id:'future-account',name:'Someone'}),Names.color({user_id:'future-account',display_name:'New name'}));
+});
+
+test('Lincoln keeps a black line with a visible edge on dark charts',()=>{
+  const tone=Names.color({username:'lincolnconstant'});
+  assert.equal(tone,'#000000');
+  assert.equal(Names.color('Lincoln'),tone);
+  assert.match(Names.teamStyle({name:'Lincoln Constant'}),/--member-color:#000000;--member-edge:/);
+  const flat='0,10 20,10';
+  const black=Names.chartLine(tone,3,'points',flat);
+  assert.equal(black.split('points="'+flat+'"').length-1,2);
+  assert.match(black,/aria-hidden="true"[^>]+stroke-width="5"/);
+  assert.match(black,/stroke="#000000" stroke-width="3"/);
+  const gold=Names.chartLine(Names.color('Jack'),3,'points',flat);
+  assert.equal(gold.split('points="'+flat+'"').length-1,1);
 });

@@ -83,7 +83,7 @@
       const color=c[id],name=data.names[id];
       const coords=points.map((p,i)=>[xAt(i),yAt(p.odds?.[id])]);
       const path=coords.map((v,i)=>(i?'L':'M')+v[0].toFixed(1)+' '+v[1].toFixed(1)).join(' ');
-      svg+='<path d="'+path+'" stroke="'+color+'" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".95"/>';
+      svg+=window.MemberNames.chartLine(color,3,'d',path,.95);
       coords.forEach((xy,i)=>{
         const pct=round(points[i].odds?.[id]);
         svg+='<circle cx="'+xy[0]+'" cy="'+xy[1]+'" r="'+(i===index?'6.5':'4')+
@@ -95,7 +95,6 @@
   }
   function readout(data,points,index){
     const selected=points[index],previous=index?points[index-1]:null;
-    const c=colors(data);
     const players=data.ids.slice().sort((a,b)=>Number(selected.odds?.[b]||0)-Number(selected.odds?.[a]||0));
     const rows=players.map(id=>{
       const value=round(selected.odds?.[id]);
@@ -104,7 +103,7 @@
       const trend=change===null?'Season baseline':Math.abs(change)<.05?'No change':(change>0?'+':'')+change.toFixed(1)+' pp';
       const myId=typeof session!=='undefined'?session?.user?.id:null;
       return '<div class="ch-history-result'+(myId===id?' mine':'')+'">'+
-        '<span class="ch-history-player"><span class="ch-history-swatch" style="background:'+c[id]+'"></span>'+
+        '<span class="ch-history-player"><span class="ch-history-swatch" style="'+window.MemberNames.teamStyle({id,name:data.names[id]})+'"></span>'+
         '<strong>'+escape(data.names[id])+(myId===id?' · YOU':'')+'</strong></span>'+
         '<span class="ch-history-result-value">'+value.toFixed(1)+'%<small class="'+(change===null?'':change>0?'up':change<0?'down':'')+'">'+escape(trend)+'</small></span></div>';
     }).join('');
@@ -117,11 +116,10 @@
     if(selectedIndex===null||!Number.isInteger(selectedIndex)||selectedIndex<0||selectedIndex>=points.length)
       selectedIndex=points.length-1;
     const week=points[selectedIndex];
-    const c=colors(data);
     const legend=data.ids.map(id=>
       '<button type="button" class="ch-history-legend'+(hidden.has(id)?' muted':'')+
       '" data-ch-player="'+escape(id)+'" aria-pressed="'+!hidden.has(id)+'" title="Show or hide '+escape(data.names[id])+'">'+
-      '<span class="ch-history-swatch" style="background:'+c[id]+'"></span>'+escape(data.names[id])+'</button>'
+      '<span class="ch-history-swatch" style="'+window.MemberNames.teamStyle({id,name:data.names[id]})+'"></span>'+escape(data.names[id])+'</button>'
     ).join('');
     const selector='<div class="ch-history-choose"><button type="button" data-ch-shift="-1" aria-label="Previous week" '+(selectedIndex===0?'disabled':'')+'>‹</button>'+
       '<select data-ch-select aria-label="Select a historical championship probability checkpoint">'+points.map((p,i)=>

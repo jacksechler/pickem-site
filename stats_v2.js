@@ -117,7 +117,7 @@
         const pts=[];
         hist.forEach((rank,i)=>{ if(rank) pts.push(xAt(i)+','+yAt(rank)); });
         if(pts.length){
-          svg += '<polyline points="'+pts.join(' ')+'" fill="none" stroke="'+colorOf[id]+'" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
+          svg += window.MemberNames.chartLine(colorOf[id],4,'points',pts.join(' '));
           hist.forEach((rank,i)=>{
             if(!rank) return;
             const x=xAt(i), y=yAt(rank);
@@ -129,7 +129,7 @@
 
       const legend = currentIds.map(id=>
         '<div style="display:flex;align-items:center;gap:8px;min-width:0">'+
-          '<span style="width:10px;height:10px;border-radius:999px;background:'+colorOf[id]+';flex:0 0 auto"></span>'+
+          '<span class="rank-team-swatch" style="'+window.MemberNames.teamStyle({id,name:nameOfId(id)})+'"></span>'+
           '<span style="font-size:13px;font-weight:850;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(nameOfId(id))+'</span>'+
         '</div>'
       ).join('');

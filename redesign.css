@@ -194,3 +194,22 @@ body.clean-ui [hidden] { display: none !important; }
 }
 
 .member-team-dot {display:inline-block;width:.62em;height:.62em;flex:none;margin-inline-end:.48em;border-radius:50%;vertical-align:.04em;}
+
+:root {--black-team-edge:#A8B4C2;--black-team-ink:#EFF2F5}
+.member-team-dot,.ch-history-swatch,.rank-team-swatch {
+  background-color:var(--member-color);box-shadow:0 0 0 1px var(--member-edge,transparent);
+}
+.rank-team-swatch {width:10px;height:10px;flex:none;border-radius:50%}
+.season-points-player {
+  border:1px solid var(--member-edge,var(--member-color));border-radius:20px;padding:8px 12px;
+  color:var(--member-ink,var(--member-color));background:var(--member-chip,#172235);
+}
+.season-points-player[aria-pressed="false"] {opacity:.45}
+.season-points-total {
+  padding:10px;border-left:3px solid var(--member-color);background:#ffffff06;
+  box-shadow:inset 1px 0 var(--member-edge,transparent);
+}
+.ps-odds-fill,.wo-fill,.lc-bar > span {box-shadow:inset 0 0 0 1px var(--member-edge,transparent)}
+:where(#standings,#seasonPointsGraph,#championshipHistoryBox,#playerBox) svg circle[fill="#000000" i] {
+  stroke:var(--black-team-edge);stroke-width:1.4;
+}

@@ -210,3 +210,15 @@ test('reopening a final while the comparison is loading hides all submitted answ
   assert.match(h.nodes.championshipBox.innerHTML,/private until the championship card locks/);
   assert.doesNotMatch(h.nodes.championshipBox.innerHTML,/Title winner\?|>A<\/b>/);
 });
+
+test('the black scorebug highlights follow Lincoln on either side of the matchup',()=>{
+  const Board=require('../championship_scoreboard.js');
+  const post=setup({finalists:true,locked:true}).post;
+  const [lincoln,opponent]=post.current.rows;
+  Object.assign(lincoln,{user_id:'black-test-lincoln',display_name:'Lincoln Constant'});
+  Object.assign(opponent,{user_id:'black-test-cade',display_name:'Cade Christy'});
+  const render=()=>Board.render({postseason:post,members:[]},Model.championship(post),null,null);
+  assert.match(render(),/data-black-side="0" style="--f-a:#000000;--f-b:#73ACFF"/);
+  lincoln.seed=3;
+  assert.match(render(),/data-black-side="1" style="--f-a:#73ACFF;--f-b:#000000"/);
+});

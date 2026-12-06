@@ -129,7 +129,9 @@
     const dates=schedule(data), deadline=lockTime(current.week?.lock_at);
     const progress=state.decided!=null && state.totalQuestions!=null;
     const marker=progress && state.totalQuestions>0 ? Math.max(0,Math.min(100,100*state.decided/state.totalQuestions)) : 0;
-    return '<div class="finals-shell" style="--f-a:'+players[0].color+';--f-b:'+players[1].color+'" data-finals-week="'+escape(state.weekId)+'" data-finals-phase="'+(state.remaining===0?'finished':'open')+'">'+
+    const blackSide=players.findIndex(player=>player.color==='#000000');
+    const contrast=blackSide<0?'':' data-black-side="'+blackSide+'"';
+    return '<div class="finals-shell"'+contrast+' style="--f-a:'+players[0].color+';--f-b:'+players[1].color+'" data-finals-week="'+escape(state.weekId)+'" data-finals-phase="'+(state.remaining===0?'finished':'open')+'">'+
       '<header class="finals-title"><div><div class="finals-series"><i aria-hidden="true"></i>Pick’em postseason</div><h1>Championship</h1></div>'+
       (dates?'<span class="finals-dates">'+escape(dates)+'</span>':'')+'</header>'+
       '<section class="finals-board" aria-label="Championship scoreboard"><div class="finals-board-top">'+
