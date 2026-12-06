@@ -40,7 +40,7 @@ test('member display formatting has no effects on the actual login identity',()=
 });
 test('member name formatter loads before other league rendering scripts',()=>{
   const page=read('index.html');
-  const name=page.indexOf('member_names.js?v=3');
+  const name=page.indexOf('member_names.js?v=');
   const auth=page.indexOf('auth_session.js?v=1');
   const history=page.indexOf('history_profiles.js?v=8');
   assert.ok(name>0&&name<auth&&auth<history);
@@ -82,6 +82,8 @@ test('the eight team colors are distinct and follow the member through every rou
   const roster=Object.entries(Names.knownNames);
   const palette=roster.map(([username])=>Names.color({username}));
   assert.equal(new Set(palette).size,8);
+  assert.equal(Names.color({username:'evanlewis'}),'#A4D66F');
+  assert.equal(Names.color({username:'klayfunovits'}),'#B59AFF');
   for(const [username,name] of roster.slice().reverse()){
     const id='color-test-'+username,expected=Names.color({username});
     assert.match(expected,/^#[A-F0-9]{6}$/);

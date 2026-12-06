@@ -10,9 +10,9 @@
     cadechristy:     {name:'Cade Christy',     color:'#73ACFF'},
     brodyravenstahl: {name:'Brody Ravenstahl', color:'#FFA05E'},
     chasecarulli:    {name:'Chase Carulli',    color:'#65D7C8'},
-    evanlewis:       {name:'Evan Lewis',       color:'#B59AFF'},
+    evanlewis:       {name:'Evan Lewis',       color:'#A4D66F', fallbackColor:'#B59AFF'},
     jacksongraham:   {name:'Jackson Graham',   color:'#FF82AC'},
-    klayfunovits:    {name:'Klay Funovits',    color:'#A4D66F'},
+    klayfunovits:    {name:'Klay Funovits',    color:'#B59AFF', fallbackColor:'#A4D66F'},
     lincolnconstant: {name:'Lincoln Constant', color:'#000000', fallbackColor:'#CFDAE8'}
   };
   const players=Object.entries(roster);
