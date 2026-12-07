@@ -16,7 +16,18 @@
   }
   const current=()=>weeks.find(w=>w.id===selected);
   const ownBallot=()=>ballots.find(b=>b.user_id===session.user.id);
-  const editable=()=>current()?.is_active===true||!!ownBallot();
+  // 2026 CFB postseason: preserve the last pre-bowl poll, then reopen after the title game.
+  const pollSeason='09954c16-c801-4194-ada1-63a6ba91d729';
+  const reopenAt=Date.parse('2027-01-26T05:00:00Z');
+  const closeAt=Date.parse('2026-12-15T05:00:00Z');
+  const preBowl=w=>w?.season_id===pollSeason&&Number(w.number)===16;
+  const afterTitle=w=>w?.season_id===pollSeason&&Number(w.number)>=23;
+  const included=w=>w.season_id!==pollSeason||Number(w.number)<=16||(Number(w.number)>=23&&Date.now()>=reopenAt);
+  const open=w=>!!w?.is_active&&included(w)&&(!preBowl(w)||Date.now()<closeAt);
+  const editable=()=>preBowl(current())?open(current()):open(current())||!!ownBallot();
+  const pollLabel=w=>preBowl(w)?'Final Pre-Bowl Poll':afterTitle(w)&&Number(w.number)===23?'Post-Championship Poll':w.name;
+  const pauseNotice=()=>preBowl(current())?(open(current())?'Final pre-bowl poll — voting closes when this league week ends. The next poll opens January 26, after the national championship.':'Final pre-bowl rankings — voting is closed. The next poll opens January 26, after the national championship.'):'';
+
   const commissioner=()=>typeof profile!=='undefined'&&profile?.role==='commissioner';
   const voterName=id=>profiles.find(p=>p.id===id)?.display_name||'Member';
   function teamLabel(id){
@@ -37,15 +48,15 @@
     const comparison=Model.compare(rows,Model.rank(priorBallots,name),priorAvailable&&priorBallots.length>0&&ballots.length>0);
     const ranked=comparison.rows;
     const priorOwn=priorBallots.find(b=>b.user_id===session.user.id);
-    box.innerHTML='<div class="card"><label>Poll week<select id="pollWeek">'+weeks.map(w=>'<option value="'+w.id+'" '+(w.id===selected?'selected':'')+'>'+escape(w.name)+(w.is_active?' · Voting open':' · Archived')+'</option>').join('')+'</select></label><p>'+ballots.length+' ballots submitted · 25 points for No. 1 down to 1 for No. 25. Ties share a rank.</p><p class="muted">New ballots are accepted during the active week. You can edit your submitted ballots anytime. Just for fun — no effect on league standings.</p></div>'+
+    box.innerHTML='<div class="card"><label>Poll week<select id="pollWeek">'+weeks.map(w=>'<option value="'+w.id+'" '+(w.id===selected?'selected':'')+'>'+escape(pollLabel(w))+(open(w)?' · Voting open':' · Archived')+'</option>').join('')+'</select></label><p>'+ballots.length+' ballots submitted · 25 points for No. 1 down to 1 for No. 25. Ties share a rank.</p><p class="muted">New ballots are accepted during the active poll week. Archived ballots remain available to view. Just for fun — no effect on league standings.</p>'+(pauseNotice()?'<p class="notice">'+escape(pauseNotice())+'</p>':'')+'</div>'+
       '<div class="poll-columns"><section class="card"><h2>LTSPN Top 25</h2><div class="poll-graphic-actions"><button class="btn secondary" data-graphic="combined">Copy Top 25 Graphic</button><button class="btn secondary" data-download="combined">Download PNG</button></div><p id="pollGraphicStatus" role="status"></p>'+(!rows.length?'<p>The first submitted ballot starts this week’s rankings.</p>':'<div class="poll-table"><table class="table"><thead><tr><th>Rank</th><th>Team</th><th>Points</th><th>1st</th><th>Change</th></tr></thead><tbody>'+ranked.filter(r=>r.rank<=25).map(r=>'<tr><td>'+r.rank+'</td><td>'+teamLabel(r.id)+'</td><td>'+r.points+'</td><td>'+r.first+'</td><td><span class="poll-movement">'+r.movement+'</span></td></tr>').join('')+'</tbody></table></div>')+
       (ranked.some(r=>r.rank>25)?'<h3>Also receiving votes</h3><p>'+ranked.filter(r=>r.rank>25).map(r=>escape(name(r.id))+' '+r.points).join(' · ')+'</p>':'')+
       (comparison.dropped.length?'<h3>Dropped out</h3><p>'+comparison.dropped.map(row=>escape(name(row.id))+' (was No. '+row.rank+')').join(' · ')+'</p>':'')+
-      '<p class="muted">'+(priorAvailable&&priorBallots.length?'Changes compared with '+escape(priorWeek.name)+'. Previous rankings reflect any later ballot edits.':priorWeek?'No previous poll available for comparison.':'First poll week — no previous ranking.')+'</p>'+
+      '<p class="muted">'+(priorAvailable&&priorBallots.length?'Changes compared with '+escape(pollLabel(priorWeek))+'. Previous rankings reflect any later ballot edits.':priorWeek?'No previous poll available for comparison.':'First poll week — no previous ranking.')+'</p>'+
       voterPanel()+'</section>'+
-      '<section class="card"><h2>My Top 25</h2>'+ (ownBallot()?'<p class="muted">Edit your submitted ballot below, then save your changes.</p>':'')+'<p>'+draft.length+'/25 teams ranked'+(editable()?' · Use arrows to reorder.':' · Voting closed.')+'</p>'+
+      '<section class="card"><h2>My Top 25</h2>'+ (ownBallot()&&editable()?'<p class="muted">Edit your submitted ballot below, then save your changes.</p>':'')+'<p>'+draft.length+'/25 teams ranked'+(editable()?' · Use arrows to reorder.':' · Voting closed.')+'</p>'+
       '<p class="poll-draft-status" role="status">'+escape(draftNote)+'</p>'+
-      (editable()&&priorOwn?'<button class="btn secondary" data-copy-prior type="button">Start from last week’s ballot</button><p class="mini">Copies your '+escape(priorWeek.name)+' ballot into this week’s draft. You still need to submit.</p>':'')+
+      (editable()&&priorOwn?'<button class="btn secondary" data-copy-prior type="button">Start from last week’s ballot</button><p class="mini">Copies your '+escape(pollLabel(priorWeek))+' ballot into this week’s draft. You still need to submit.</p>':'')+
       (editable()?'<label>Find a college team<input id="pollSearch" placeholder="Search school or mascot" autocomplete="off"></label><div id="pollMatches"></div>':'')+
       '<ol class="poll-ballot">'+draft.map((id,i)=>'<li><span>'+teamLabel(id)+'</span>'+(editable()?'<div><button data-up="'+i+'" aria-label="Move '+escape(name(id))+' up" '+(i===0?'disabled':'')+'>↑</button><button data-down="'+i+'" aria-label="Move '+escape(name(id))+' down" '+(i===24||i===draft.length-1?'disabled':'')+'>↓</button><button data-remove="'+i+'" aria-label="Remove '+escape(name(id))+'">×</button></div>':'')+'</li>').join('')+'</ol>'+
       (editable()?'<button class="btn" id="pollSubmit" '+(draft.length!==25||busy?'disabled':'')+'>'+(busy?'Saving…':ballots.some(b=>b.user_id===session.user.id)?'Save changes':'Submit ballot')+'</button>':'')+'<p id="pollStatus" role="status"></p></section></div>';
@@ -66,7 +77,8 @@
       const data=await Promise.all([fetch('cfb_teams.json?v=3').then(r=>{if(!r.ok)throw Error('Team list unavailable');return r.json();}),db('weeks?select=id,season_id,name,number,is_active,questions_released_at&questions_released_at=not.is.null&order=created_at.desc'),db('profiles?select=id,display_name')]);
       if(token!==request)return;
       [catalog,weeks,profiles]=data;
-      selected=id||weeks.find(w=>w.is_active)?.id||weeks[0]?.id;
+      weeks=weeks.filter(included);
+      selected=(weeks.some(w=>w.id===id)?id:null)||weeks.find(open)?.id||weeks[0]?.id;
       if(!selected){box.innerHTML='<div class="card">Polls open when the first league week is released.</div>';return;}
       const votes=await db('ltspn_ballots?select=user_id,teams&week_id=eq.'+selected);
       if(token!==request)return;
@@ -87,7 +99,7 @@
     const rows=ballot?ballot.teams.map((id,i)=>({id,rank:i+1,points:25-i,first:null})):results().filter(row=>row.rank<=25);
     const payload={rows:rows.map(row=>({...row,name:name(row.id),logo:catalog.find(t=>t.id===row.id)?.logo})),
       title:ballot?voterName(userId)+'’s Top 25':'LTSPN TOP 25',
-      subtitle:current().name+' · '+(ballot?'Individual ballot':ballots.length+' ballots · Combined ranking'),
+      subtitle:pollLabel(current())+' · '+(ballot?'Individual ballot':ballots.length+' ballots · Combined ranking'),
       footer:ballot?'Ranked 1–25 · Points awarded to the combined poll':'25 points for No. 1 → 1 point for No. 25 · Equal totals share a rank'};
     const blobPromise=window.LTSPNPollGraphic.render(payload);
     async function save(){
