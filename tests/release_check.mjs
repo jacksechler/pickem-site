@@ -17,6 +17,7 @@ assert.equal(new Set(ids).size,ids.length,'Duplicate static page IDs');
 for(const id of ['playoffs','playoffBox','playoffSync','playoffsNav','seasoncalendar','seasonCalendarBox'])assert.ok(ids.includes(id));
 const build=JSON.parse(await fs.readFile(new URL('app-version.json',root),'utf8')).version;
 assert.ok((await fs.readFile(new URL('app_update.js',root),'utf8')).includes("const BUILD_VERSION = '"+build+"'"));
+assert.ok(html.includes('app_update.js?v='+build+'"'), 'Update script cache-buster must match advertised build version');
 assert.equal(html.includes(String.fromCharCode(92)+'n'),false,'index.html must use real newlines, not literal backslash-n text');
 const mobileCss=await fs.readFile(new URL('mobile_polish.css',root),'utf8');
 assert.ok(html.includes('mobile_polish.css'), 'mobile polish stylesheet must load');
