@@ -138,7 +138,7 @@
       '<div class="finals-network"><img src="ltspn-logo.png" width="66" height="16" alt="LTSPN"><span>Finals week</span></div>'+
       '<div class="finals-status" data-live="'+(status==='Live')+'"><i aria-hidden="true"></i>'+escape(status)+'</div></div>'+
       '<div class="finals-arena">'+side(players[0],0,champion)+
-      '<div class="finals-center" aria-hidden="true"><img src="championship-trophy.webp" alt="" width="124" height="156"></div>'+
+      '<div class="finals-center" aria-hidden="true"><img src="playoff-assets/championship-cup.svg" alt="" width="124" height="112"></div>'+
       side(players[1],1,champion)+'</div>'+
       '<div class="finals-strip"><strong>'+escape(headline(state,players,champion,actual))+'</strong><span>'+
       (!state.locked?(deadline?'Locks '+escape(deadline):'Awaiting lock'):progress?

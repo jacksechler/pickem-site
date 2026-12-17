@@ -39,7 +39,11 @@
     if(!force&&hit&&Date.now()-hit.at<5000)return hit.value;
     const value=normalizeMemberNames(await rpc('postseason_state',{p_season_id:sid,p_week_id:wid}));
     cache.set(key,{value,at:Date.now()});
-    if(!wid&&value){latest=value;syncNavigation();}
+    if(!wid&&value){
+      latest=value;
+      syncNavigation();
+      window.PlayoffLive?.update(value);
+    }
     return value;
   }
   async function act(action,payload={}) {

@@ -26,7 +26,7 @@
 <link rel="stylesheet" href="championship_history.css?v=2">
 <link rel="stylesheet" href="league_news.css?v=3">
 <link rel="stylesheet" href="league_extras.css?v=2">
-<link rel="stylesheet" href="championship_scoreboard.css?v=3">
+<link rel="stylesheet" href="championship_scoreboard.css?v=4">
 <link rel="stylesheet" href="mobile_navigation.css?v=1">
 <link rel="stylesheet" href="commissioner_hq.css?v=1">
 <link rel="stylesheet" href="iphone_experience.css?v=1">
@@ -34,8 +34,9 @@
 <link rel="stylesheet" href="league_guide.css?v=1">
 <link rel="stylesheet" href="thanksgiving.css?v=1">
 <link rel="stylesheet" href="seasonal_themes.css?v=6">
+<link rel="stylesheet" href="playoff_theme.css?v=1">
 <script src="seasonal_themes_model.js?v=1"></script>
-<script src="seasonal_themes.js?v=3"></script>
+<script src="seasonal_themes.js?v=4"></script>
 </head>
 <body class="clean-ui">
 <a class="skip-link" href="#mainContent">Skip to content</a>
@@ -72,6 +73,7 @@
 </div></header>
 <main id="mainContent" class="wrap" tabindex="-1">
 <section id="home" class="page">
+  <section class="po-watch" id="homeEliminationWatch" aria-label="Elimination Watch" aria-live="polite" hidden></section>
   <div class="card home-week">
     <div class="hero"><div><div class="eyebrow">THIS WEEK</div><h1 id="homeWeek">Pick'em</h1><div id="homeSubtitle" class="muted"></div></div><button id="homeAction" class="btn" onclick="showPage('picks',document.querySelector('[data-page=picks]'))">Make my picks</button></div>
     <div id="homeLock" class="notice">Loading your week…</div>
@@ -86,7 +88,8 @@
 <section id="top25" class="page hidden"><div class="hero"><div><img class="poll-brand" src="ltspn-logo.png" alt="LTSPN"><h1>College Football Top 25</h1><p>Your league’s weekly college football poll.</p></div></div><div id="pollBox"></div></section>
 <section id="news" class="page hidden" aria-labelledby="newsTitle"><div class="hero"><div><div class="eyebrow">LEAGUE COVERAGE</div><h1 id="newsTitle">LTSPN</h1><div class="muted">Official league news, weekly recaps, records, and the championship race.</div></div></div><div id="leagueNewsBox" aria-live="polite"><div class="card muted">Loading league news…</div></div></section>
 <section id="picks" class="page hidden"><div class="hero"><div><div id="picksWeek" class="eyebrow">CURRENT WEEK</div><h1>Make Picks</h1><div class="muted">Your picks stay private until the week locks.</div></div></div><div class="progress"><i id="progressBar"></i></div><div id="pickBox" class="card pickbox"></div><div class="row controls"><button class="btn secondary" onclick="previousPick()">← Back</button><button id="nextPickBtn" class="btn secondary" onclick="nextPick()">Next →</button></div></section>
-<section id="league" class="page hidden"><div class="hero"><div><div class="eyebrow">YOUR LEAGUE</div><h1>League picks</h1></div><div class="league-page-actions"><button id="leagueShareGrid" class="btn secondary" type="button" onclick="showPage('sharegrid',document.querySelector('[data-page="sharegrid"]'))">Share Grid</button><button id="openGameDay" class="btn" type="button" hidden>Open GameDay</button></div></div><div id="leagueDNPBadge" hidden aria-live="polite"></div><div id="leagueBox"></div></section>
+<section id="league" class="page hidden"><div class="hero"><div><div class="eyebrow">YOUR LEAGUE</div><h1>League picks</h1></div><div class="league-page-actions"><button id="leagueShareGrid" class="btn secondary" type="button" onclick="showPage('sharegrid',document.querySelector('[data-page="sharegrid"]'))">Share Grid</button><button id="openGameDay" class="btn" type="button" hidden>Open GameDay</button></div></div><section class="po-watch" id="leagueEliminationWatch" aria-label="Elimination Watch" aria-live="polite" hidden></section>
+  <div id="leagueDNPBadge" hidden aria-live="polite"></div><div id="leagueBox"></div></section>
 <section id="sharegrid" class="page hidden" aria-labelledby="shareGridTitle"><div class="hero"><div><div class="eyebrow">SHARE WITH THE LEAGUE</div><h1 id="shareGridTitle">Share Grid</h1><div class="muted">The compact screenshot-friendly picks board.</div></div></div><div id="shareGridBox"><div class="card muted">Loading Share Grid…</div></div></section>
 <section id="gameday" class="page hidden" aria-labelledby="gameDayTitle">
   <div class="gd-toolbar"><button class="linkbtn" type="button" data-gd-action="back">← League picks</button><div class="gd-actions"><button id="gdRefresh" class="btn secondary" type="button" data-gd-action="refresh">Refresh</button><button id="gdFullscreen" class="btn secondary" type="button" data-gd-action="fullscreen" aria-pressed="false">Full screen</button></div></div>
@@ -100,6 +103,7 @@
 <section id="commissioner" class="page hidden"><div class="hero"><div><div class="eyebrow">COMMISSIONER</div><h1 id="commWeek">Current Week</h1></div></div><div id="commissionerBox"></div></section>
 <section id="playoffs" class="page hidden" aria-labelledby="playoffsTitle">
   <div class="hero"><div><div class="eyebrow">ROAD TO THE CROWN · 2026–27 POSTSEASON</div><h1 id="playoffsTitle">Playoffs</h1><p class="muted">Eight members. Four rounds. One champion. Every correct playoff pick matters.</p><p id="playoffSync" class="muted" role="status">Loading…</p></div><div class="ps-actions"><button type="button" class="btn secondary" data-ps-action="refresh">Refresh</button><button type="button" class="btn secondary" onclick="showPage('championship',document.querySelector('[data-page=championship]'))">Championship GameDay</button><button id="copyPlayoffStandings" type="button" class="btn secondary hidden" data-ps-action="copy">Copy standings</button></div></div>
+  <section class="po-watch" id="playoffEliminationWatch" aria-label="Elimination Watch" aria-live="polite" hidden></section>
   <div id="playoffBox"></div><label for="playoffCopyFallback" class="ps-sr">Copy playoff standings</label><textarea id="playoffCopyFallback" hidden readonly></textarea>
 </section>
 <section id="rules" class="page hidden" aria-labelledby="rulesTitle">
@@ -207,7 +211,7 @@ async function addQuestion(){const opts=el('qOptions').value.split(',').map(x=>x
 <script src="account_tools.js?v=2"></script>
 <script src="live_weekend.js?v=6"></script>
 <script src="screenshot_grid.js?v=4"></script>
-<script src="notifications.js?v=6"></script>
+<script src="notifications.js?v=7"></script>
 <script src="features_v3.js?v=3"></script>
 <script src="notification_status.js?v=3"></script>
 <script src="history_profiles.js?v=8"></script>
@@ -215,7 +219,7 @@ async function addQuestion(){const opts=el('qOptions').value.split(',').map(x=>x
 <script src="potential_unicorn.js?v=3"></script>
 <script src="commissioner_admin_tools.js?v=4"></script>
 <script src="archived_week_editor.js?v=6"></script>
-<script src="app_update.js?v=2026.12.07.2"></script>
+<script src="app_update.js?v=2026.12.17.1"></script>
 <script src="quality_fixes.js?v=5"></script>
 <script src="gameday_model.js?v=3"></script>
 <script src="weekly_standings_v2.js?v=5"></script>
@@ -232,7 +236,7 @@ async function addQuestion(){const opts=el('qOptions').value.split(',').map(x=>x
 <script src="playoff_race_model.js?v=2"></script>
 <script src="playoff_race.js?v=3"></script>
 <script src="playoff_advancement.js?v=5"></script>
-<script src="postseason.js?v=13"></script>
+<script src="postseason.js?v=14"></script>
 <script src="live_scores_model.js?v=3"></script>
 <script src="live_scores.js?v=3"></script>
 <script src="post_lock_override.js?v=2"></script>
@@ -250,7 +254,7 @@ async function addQuestion(){const opts=el('qOptions').value.split(',').map(x=>x
 <script src="dnp_week_model.js?v=1"></script>
 <script src="league_news.js?v=4"></script>
 <script src="league_extras_model.js?v=4"></script>
-<script src="championship_scoreboard.js?v=2"></script>
+<script src="championship_scoreboard.js?v=3"></script>
 <script src="league_extras.js?v=5"></script>
 <script src="ltspn_poll_graphic.js?v=2"></script>
 <script src="ltspn_poll_model.js?v=1"></script>
@@ -260,5 +264,6 @@ async function addQuestion(){const opts=el('qOptions').value.split(',').map(x=>x
 <script src="question_batch_model.js?v=1"></script>
 <script src="question_batch_release.js?v=1"></script>
 <script src="season_points.js?v=4"></script>
+<script src="playoff_live.js?v=1"></script>
 </body>
 </html>

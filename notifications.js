@@ -220,13 +220,20 @@
     }catch(e){ console.debug('Notification center skipped',e); }
   };
 
-  // If a push notification opened a specific section, route there after boot finishes.
-  setTimeout(()=>{
-    const requested=new URLSearchParams(location.search).get('page');
-    const allowed=['home','picks','league','standings','stats'];
-    if(session && allowed.includes(requested)){
-      const btn=document.querySelector('[data-page="'+requested+'"]');
-      if(btn) showPage(requested,btn);
+  // Wait through a slow session restore or a sign-in before opening the push target.
+  const requested=new URLSearchParams(location.search).get('page');
+  if(['home','picks','league','standings','stats','playoffs'].includes(requested)){
+    const app=el('app');
+    const observer=new MutationObserver(openRequestedPage);
+    function openRequestedPage(){
+      if(!session||app.classList.contains('hidden')||document.readyState==='loading')return;
+      observer.disconnect();
+      document.removeEventListener('DOMContentLoaded',openRequestedPage);
+      const button=document.querySelector('.navbtn[data-page="'+requested+'"]');
+      if(button)showPage(requested,button);
     }
-  },900);
+    observer.observe(app,{attributes:true,attributeFilter:['class']});
+    document.addEventListener('DOMContentLoaded',openRequestedPage);
+    openRequestedPage();
+  }
 })();

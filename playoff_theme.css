@@ -1,0 +1,334 @@
+/* Postseason broadcast package. The regular palette and member colors live in redesign.css. */
+@font-face {
+  font-family: "Playoff Display";
+  src: url("playoff-assets/headline.woff") format("woff");
+  font-style: italic;
+  font-weight: 850;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Playoff Condensed";
+  src: url("playoff-assets/condensed.woff") format("woff");
+  font-weight: 700;
+  font-display: swap;
+}
+
+html.playoffs body.clean-ui {
+  --bg: #060f20;
+  --panel: #0e203a;
+  --panel2: #173156;
+  --line: #334e72;
+  --text: #f2f6ff;
+  --muted: #b3c5de;
+  --accent: #f4ce7e;
+  --gold: #f4ce7e;
+  --po-ice: #ffebbd;
+  --po-field: #091830;
+  --po-edge: #a78b55;
+  --po-panel: linear-gradient(126deg, #142f52, #0e223e 49%, #0b1b34);
+  --po-active: linear-gradient(110deg, #234475, #162e54);
+  --po-foil: linear-gradient(118deg, #e3b766, #ffe5a8 36%, #efc578 72%, #deb065);
+  --po-rim: linear-gradient(90deg, #996530, #ffe9af 17%, #b4894e 40%, #ffdc88 75%, #a2753e);
+  --po-display: "Playoff Display", system-ui, sans-serif;
+  --po-condensed: "Playoff Condensed", "Arial Narrow", sans-serif;
+  background: radial-gradient(ellipse at 71% 0, #143663 0, transparent 65%) no-repeat 0 0 / 100% 45rem, var(--bg);
+}
+
+/* Angled blue plates, gold inlay and concentric machined rings frame the real cup mark. */
+.playoffs .po-hero {
+  container: postseason / inline-size;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 61% 39%;
+  align-items: center;
+  overflow: hidden;
+  margin: 0 0 24px;
+  border: 1px solid var(--po-edge);
+  border-radius: 14px;
+  background:
+    linear-gradient(0deg, #01091988, transparent 43%),
+    linear-gradient(117deg, transparent 49%, #15396d 49.1%, transparent 50% 56%,
+      #6198e540 56.1%, #102c57 56.3%, #214a86 64%, #5077b2 64.1%, #082045 64.3%,
+      transparent 70% 84%, #eac880bb 84.1%, #b1814433 84.4%, #214372 85%, #0e2851 91%,
+      #446596 91.1%, #0a1c39 91.3%),
+    radial-gradient(ellipse at 74% 15%, #3669ba, transparent 47%),
+    linear-gradient(113deg, #071732 0, #102e5d 44%, #0c264c 81%, #06142b);
+  box-shadow: inset 0 1px 0 #e7f3ff42, 0 12px 30px #01050d52;
+}
+.playoffs .po-hero::before {
+  content: "";
+  grid-area: 1 / 2;
+  place-self: center;
+  position: absolute;
+  width: 123%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle closest-side, transparent 64%, #ffdc883d 64.25%, transparent 64.75% 68%,
+      #b2d3ff35 68.25%, transparent 68.8% 82%, #779bdd47 82.4%, transparent 83%),
+    radial-gradient(circle closest-side, #639ef558, #15499562 55%, transparent 93%);
+}
+.playoffs .po-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--po-rim);
+  pointer-events: none;
+}
+.playoffs .po-hero-copy {
+  grid-area: 1 / 1;
+  z-index: 1;
+  min-width: 0;
+  padding: clamp(22px, 3.6cqi, 44px) 0 clamp(22px, 3.8cqi, 46px) clamp(15px, 4.3cqi, 54px);
+}
+.playoffs .po-edition {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--po-ice);
+  font: 700 clamp(11px, 1.45cqi, 16px)/1.25 var(--po-condensed);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.playoffs .po-edition::before {
+  content: "";
+  flex: none;
+  width: 22px;
+  height: .75em;
+  transform: skewX(-22deg);
+  background: repeating-linear-gradient(90deg, var(--gold) 0 4px, transparent 4px 8px);
+}
+.playoffs .po-hero h2 {
+  width: max-content;
+  max-width: 100%;
+  margin: clamp(10px, 1.5cqi, 16px) 0 0;
+  color: #f1f6ff;
+  font: italic 850 min(11.75cqi, 126px)/1 var(--po-display);
+  letter-spacing: -.057em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.playoffs .po-hero h2 small {
+  display: block;
+  font-size: .37em;
+  letter-spacing: -.045em;
+  margin: 0 0 .03em .12em;
+  text-shadow: 0 2px 1px #051329;
+}
+.playoffs .po-hero h2 span {
+  display: block;
+  padding: 0 .16em .06em 0;
+  color: var(--gold);
+  filter: drop-shadow(0 .024em 0 #845322) drop-shadow(0 .045em .035em #030b1d88);
+}
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .playoffs .po-hero h2 span {
+    background: linear-gradient(174deg, #fff3c9 9%, #eec67a 37%, #ffecb5 49%, #deb464 52%, #c7914b 70%, #ffebae 92%);
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+  }
+}
+.playoffs .po-deck {
+  color: #e2ecfe;
+  font-size: clamp(.82rem, 1.8cqi, 1.2rem);
+  font-weight: 550;
+  line-height: 1.4;
+  margin: clamp(7px, 1.1cqi, 14px) 0 0;
+  text-wrap: balance;
+}
+.playoffs .po-cup {
+  grid-area: 1 / 2;
+  justify-self: center;
+  position: relative;
+  display: block;
+  width: min(67%, 255px);
+  height: auto;
+  filter: drop-shadow(0 4px 1px #040f2399) drop-shadow(0 13px 12px #020d206b);
+}
+.playoffs .po-rounds {
+  position: relative;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid #94794e;
+  background: linear-gradient(0deg, #08182e, #0e2341);
+}
+.playoffs .po-rounds li { margin: 0; padding: 0; min-width: 0; }
+.playoffs .po-rounds li + li { border-left: 1px solid #3b5070; }
+.playoffs .po-rounds button {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: clamp(10px, 1.5cqi, 17px) 5px;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text);
+  line-height: 1.16;
+  text-align: center;
+}
+.playoffs .po-rounds button small {
+  color: var(--muted);
+  font: 700 clamp(11px, 1.3cqi, 14px)/1.1 var(--po-condensed);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+.playoffs .po-rounds button span {
+  font: 700 clamp(14px, 2cqi, 21px)/1.2 var(--po-condensed);
+  overflow-wrap: anywhere;
+}
+.playoffs .po-rounds button:hover { background: #1b3c67; }
+.playoffs .po-rounds button[aria-current="step"] {
+  background: linear-gradient(110deg, #2b4666, #1b3152);
+  box-shadow: inset 0 -3px var(--gold);
+  color: var(--po-ice);
+}
+.playoffs .po-rounds [aria-current="step"] small { color: var(--gold); }
+.playoffs .po-rounds button:focus-visible { outline-offset: -4px; }
+.playoffs .po-hero .seasonal-preview-controls {
+  grid-column: 1 / -1;
+  margin: 0;
+  background: #07162b;
+  border-top: 1px solid var(--line);
+}
+.playoffs .seasonal-preview-controls a { color: var(--po-ice); }
+@container postseason (max-width: 435px) {
+  .playoffs .po-edition { gap: 7px; letter-spacing: .055em; }
+  .playoffs .po-edition::before { width: 13px; }
+  .playoffs .po-cup { width: 75%; }
+  .playoffs .po-rounds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .playoffs .po-rounds li:nth-child(odd) { border-left: 0; }
+  .playoffs .po-rounds li:nth-child(n + 3) { border-top: 1px solid #3b5070; }
+}
+
+/* Keep the picks and standings near the top while retaining the playoff identity. */
+.playoffs #mainContent:has(#home.hidden) .po-hero { margin-bottom: 18px; }
+.playoffs #mainContent:has(#home.hidden) .po-hero-copy { padding: 18px 0 16px clamp(16px, 3cqi, 32px); }
+.playoffs #mainContent:has(#home.hidden) .po-hero h2 { margin: 0; font-size: clamp(22px, 6.5cqi, 38px); }
+.playoffs #mainContent:has(#home.hidden) .po-hero h2 :is(small, span) { display: inline-block; vertical-align: baseline; }
+.playoffs #mainContent:has(#home.hidden) .po-hero h2 small { font-size: .68em; margin: 0 .3em 0 0; }
+.playoffs #mainContent:has(#home.hidden) .po-cup { width: clamp(43px, 9cqi, 60px); }
+.playoffs #mainContent:has(#home.hidden) :is(.po-rounds, .po-deck, .po-edition) { display: none; }
+.playoffs .clean-ui #auth { padding-block: clamp(18px, 5vh, 50px); }
+.playoffs #auth :is(.po-hero, .auth-card) { max-width: 500px; margin-inline: auto; }
+.playoffs #auth .po-hero { margin-bottom: 20px; }
+.playoffs #auth .bigbrand { margin-bottom: 18px; }
+
+/* Shell, navigation and controls. */
+.playoffs .clean-ui :is(.topbar, .mnav-bar) {
+  border-color: var(--line);
+  background: linear-gradient(140deg, #112a4b, #08182e 40%, #061328);
+}
+.playoffs .clean-ui .brand { font-family: var(--po-display); font-weight: 850; font-style: italic; }
+.playoffs .clean-ui :is(.brand span, .eyebrow, .mnav-tab.is-active svg, .mnav-menu-icon) { color: var(--gold); }
+.playoffs .clean-ui :is(.navbtn:hover, .mnav-menu-item:hover, .mnav-tab:hover) { background: var(--panel2); }
+.playoffs .clean-ui :is(.mnav-sheet, .mnav-menu-item, .nav-secondary-panel, .sidebar-footer .linkbtn) {
+  background-color: var(--po-field);
+  border-color: var(--line);
+}
+.playoffs .clean-ui :is(.mnav-sheet-top, .mnav-menu-icon, .mnav-close) { background: var(--panel2); border-color: var(--line); }
+.playoffs .clean-ui :is(.navbtn.active, .mnav-tab.is-active, .mnav-menu-item.is-active, .gd-filters [aria-pressed="true"]) {
+  color: var(--po-ice);
+  background: var(--po-active);
+  border-color: #797d80;
+}
+.playoffs .clean-ui .navbtn.active { box-shadow: inset 3px 0 var(--gold), inset 0 1px #ffffff14; }
+.playoffs .clean-ui :is(input, select, textarea, .auth-card .tabs, .gd-answer-group, .clean-tabs) {
+  background-color: var(--po-field);
+  border-color: var(--line);
+  color: var(--text);
+}
+.playoffs .clean-ui :is(.btn:not(.secondary), .clean-tab[aria-selected="true"]) {
+  color: #071933;
+  background: var(--po-foil);
+  border-color: var(--gold);
+  box-shadow: inset 0 1px #fff0c9, inset 0 -2px #98672488, 0 3px 8px #020a1844;
+  font-weight: 750;
+}
+.playoffs .clean-ui .btn.secondary { color: #d9e6fb; border-color: #4c6689; }
+.playoffs .clean-ui .clean-tabs { gap: 4px; padding: 4px; border-radius: 10px; }
+.playoffs .clean-ui .clean-tab { border-radius: 7px; border: 0; padding-inline: 14px; }
+.playoffs .clean-ui .answer { background: linear-gradient(110deg, #132d51, #0e2342); }
+.playoffs .clean-ui .answer.selected {
+  color: var(--po-ice);
+  background: var(--po-active);
+  outline-color: var(--gold);
+}
+.playoffs .clean-ui #picks .progress i { background: var(--po-foil); }
+.playoffs .clean-ui #top25 :is(button[data-up], button[data-down], button[data-remove], #pollMatches button) {
+  background: var(--panel2);
+  color: var(--text);
+}
+
+/* Structural surfaces only. Pick cells, cut lines, series and team marks keep their own colors. */
+.playoffs .clean-ui :is(.home-week, .gd-overview, .ps-personal, .auth-card, .pickbox, .lx-card, .ch-history),
+.playoffs .clean-ui #standingsBox .clean-panel > .tablewrap,
+.playoffs .clean-ui #seasonPointsGraph,
+.playoffs .clean-ui #playoffBox :is(.ps-road-board, .ps-survival-board),
+.playoffs .clean-ui #weeklyWinOdds.wo-odds {
+  background: var(--po-panel);
+  box-shadow: inset 0 1px #b9dcff1a, 0 6px 18px #010a1938;
+}
+.playoffs .clean-ui :is(.home-week, .ps-personal, .gd-overview, .ch-history, .lx-banner),
+.playoffs .clean-ui #playoffBox :is(.ps-road-board, .ps-survival-board) { border-top: 2px solid var(--gold); }
+.playoffs .clean-ui :is(.notice, .ps-road-detail, .ps-survival-focus, .feature-story, .feature-record, .feature-trophy,
+  .wo-odds .wo-card, .ch-history-scroll, .lx-chart-scroll, .weekly-standing-metrics > div) {
+  background-color: var(--po-field);
+  border-color: var(--line);
+}
+.playoffs .clean-ui :is(.table, .gd-table) thead th { color: #c7d8ed; }
+.playoffs .clean-ui .gd-table .gd-me > * { color: var(--po-ice); background: #213d61; }
+.playoffs .clean-ui .finals-shell {
+  --f-gold: var(--gold);
+  --f-card: var(--panel);
+  --f-ink: var(--text);
+  --f-dim: var(--muted);
+  --f-line: var(--line);
+}
+.playoffs .finals-board { border-color: var(--po-edge); box-shadow: 0 12px 30px #01050d52; }
+.playoffs :is(.finals-board-top, .finals-strip) { background: linear-gradient(105deg, #091933, #18365c, #091933); }
+.playoffs .finals-arena {
+  background: linear-gradient(102deg, color-mix(in srgb, var(--f-a) 18%, #07162e), #102546 49%,
+      color-mix(in srgb, var(--f-b) 18%, #07162e));
+}
+
+/* Verified alerts also need to be readable while the theme state is loading. */
+.po-watch[hidden], .po-watch:empty { display: none !important; }
+.po-watch {
+  min-width: 0;
+  margin: 0 0 20px;
+  padding: clamp(16px, 2.4vw, 24px);
+  color: #f7f8ff;
+  background: linear-gradient(115deg, #391f32, #171f38 48%, #0e213a);
+  border: 1px solid #a85566;
+  border-left: 4px solid #f47b80;
+  border-radius: 11px;
+  box-shadow: inset 0 1px #f59aa322;
+  overflow-wrap: anywhere;
+}
+.po-watch header { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
+.clean-ui .po-watch h2 {
+  margin: 0;
+  color: #ffccd0;
+  font: 700 clamp(20px, 2.2vw, 25px)/1.12 "Playoff Condensed", "Arial Narrow", sans-serif;
+  letter-spacing: .025em;
+  text-transform: uppercase;
+}
+.po-watch small { color: #d1dbed; font-weight: 600; line-height: 1.4; }
+.po-watch ul { list-style: none; padding: 0; margin: 12px 0 0; }
+.po-watch li { line-height: 1.5; }
+.po-watch li + li { margin-top: 10px; padding-top: 10px; border-top: 1px solid #edbcc529; }
+.po-watch p { margin: 0; }
+@media (forced-colors: active) {
+  .playoffs .po-hero h2 span { color: CanvasText; filter: none; background: none; }
+  .playoffs .po-rounds button[aria-current="step"] { outline: 2px solid Highlight; outline-offset: -3px; }
+}

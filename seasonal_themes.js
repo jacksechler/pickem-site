@@ -8,18 +8,50 @@
   let timer;
   let mounted = false;
   let rendered;
+  let playoffRound = 0;
+  const playoffs = { id: 'playoffs', color: '#08172d' };
+  const themes = [...model.seasons, playoffs];
+  const stages = [
+    ['Opening round', '8 players', 'Eight players. Six advance.'],
+    ['Quarterfinals', '6 players', 'Six players. Four semifinal spots.'],
+    ['Semifinals', '4 players', 'Four players. Two spots in the final.'],
+    ['Championship', '2 players', 'Two finalists. One week. Both start at zero.']
+  ];
+
+  function playoffMarkup(signedIn) {
+    const deck = stages[playoffRound - 1]?.[2] || 'Eight players. Four rounds. One champion.';
+    const rail = stages.map(([title, field], i) => {
+      const current = i + 1 === playoffRound ? ' aria-current="step"' : '';
+      return '<li><button type="button" data-playoff-stage="' + (i + 1) + '"' + current +
+        '><small>' + field + '</small><span>' + title + '</span></button></li>';
+    }).join('');
+    return '<div class="po-hero-copy"><div class="po-edition">2026–27 Pick’em postseason</div>' +
+      '<h2><small>The</small> <span>Playoffs</span></h2><p class="po-deck">' + deck + '</p></div>' +
+      '<img class="po-cup" src="playoff-assets/championship-cup.svg" alt="" width="600" height="544">' +
+      (signedIn ? '<ol class="po-rounds" aria-label="Playoff rounds">' + rail + '</ol>' : '');
+  }
+
+  function openRound(event) {
+    const button = event.target.closest('button[data-playoff-stage]');
+    if (!button) return;
+    const round = Number(button.dataset.playoffStage);
+    const page = round === 4 ? 'championship' : 'playoffs';
+    window.showPage(page, document.querySelector('.navbtn[data-page="' + page + '"]'));
+    if (page === 'playoffs') window.PlayoffRace?.showRound(round);
+  }
 
   const thanksgiving = '<div class="tg-garland" aria-hidden="true">🍁 🍂 🌽 🍁 🥧 🍂 🍁</div><div class="tg-feast-body"><span class="tg-turkey" aria-hidden="true">🦃</span><div class="tg-copy"><div class="tg-kicker">NOVEMBER 19–26</div><h2>Thanksgiving Week</h2></div><span class="tg-harvest" aria-hidden="true">🎃<span>🏈 🍁</span></span></div>';
   const christmas = '<div class="holiday-art" aria-hidden="true"><img class="holiday-lights" src="holiday-assets/christmas-party-lights.svg" alt=""></div><div class="holiday-copy"><div class="holiday-date">DECEMBER 1–25</div><h2>Christmas at Pick’em</h2><div class="christmas-party" aria-hidden="true">🎄 🎁 🎅 🎁 🎄</div></div>';
   const newyear = '<div class="holiday-art" aria-hidden="true"><img class="holiday-firework holiday-firework-left" src="holiday-assets/newyear-firework.svg" alt=""><img class="holiday-firework holiday-firework-right" src="holiday-assets/newyear-firework.svg" alt=""></div><div class="holiday-copy"><div class="holiday-date">DECEMBER 31–JANUARY 1</div><h2>Happy New Year</h2><div class="holiday-year">2027</div></div>';
   const designs = {
+    playoffs: { name: 'Pick’em Playoffs' },
     thanksgiving: { name: 'Thanksgiving Week', markup: thanksgiving },
     christmas: { name: 'Christmas at Pick’em', markup: christmas },
     newyear: { name: 'Happy New Year 2027', markup: newyear }
   };
 
   function render(id, preview) {
-    const key = (id || '') + ':' + preview;
+    const key = [id, preview, id === 'playoffs' ? playoffRound : 0].join(':');
     if (!mounted || rendered === key) return;
     for (const node of document.querySelectorAll('[data-seasonal-banner]')) node.remove();
     rendered = key;
@@ -33,7 +65,13 @@
       banner.className = (id === 'thanksgiving' ? 'tg-feast' : 'holiday-banner holiday-' + id) + (target === 'auth' ? ' holiday-welcome' : '');
       banner.setAttribute('data-seasonal-banner', id);
       banner.setAttribute('aria-label', design.name);
-      banner.innerHTML = design.markup;
+      if (id === 'playoffs') {
+        banner.className = 'po-hero';
+        banner.innerHTML = playoffMarkup(target === 'mainContent');
+        if (target === 'mainContent') banner.addEventListener('click', openRound);
+      } else {
+        banner.innerHTML = design.markup;
+      }
       if (id === 'thanksgiving' && target === 'auth') {
         banner.className = 'tg-welcome';
         banner.innerHTML = '<span aria-hidden="true">🍁 🦃 🥧 🎃 🍂</span><strong>Thanksgiving Week</strong><small>November 19–26</small>';
@@ -59,9 +97,9 @@
     const now = Date.now();
     // URL-only preview: does not persist or affect any other visitor's theme.
     const previewId = new URLSearchParams(window.location?.search || '').get('themePreview');
-    const preview = model.seasons.find(candidate => candidate.id === previewId);
-    const season = preview || model.at(now);
-    for (const candidate of model.seasons) root.classList.toggle(candidate.id, season?.id === candidate.id);
+    const preview = themes.find(candidate => candidate.id === previewId);
+    const season = preview || (playoffRound ? playoffs : model.at(now));
+    for (const candidate of themes) root.classList.toggle(candidate.id, season?.id === candidate.id);
     if (meta) meta.setAttribute('content', season?.color || originalColor);
     render(season?.id || null, Boolean(preview));
     clearTimeout(timer);
@@ -70,6 +108,13 @@
     timer = setTimeout(sync, boundary === null ? 60000 : Math.max(1, Math.min(60000, boundary - now)));
   }
 
+  window.PickemPlayoffTheme = {
+    setRound(round) {
+      if (!Number.isInteger(round) || round < 0 || round > 4 || round === playoffRound) return;
+      playoffRound = round;
+      sync();
+    }
+  };
   sync(); // Set the palette in the head before the page paints.
   function mount() { mounted = true; sync(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true });

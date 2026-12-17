@@ -6,7 +6,7 @@ self.addEventListener('push',event=>{
   event.waitUntil(self.registration.showNotification(data.title||"Pick'em",{
     body:data.body||'',
     data:{url:data.url||'./'},
-    tag:'pickem-league-update',
+    tag:data.tag||'pickem-league-update',
     renotify:true
   }));
 });

@@ -42,12 +42,13 @@ test('open page changes banners once, then restores normal colors and removes de
     querySelector: () => ({ getAttribute: () => color, setAttribute: (_, value) => { color = value; } }),
     querySelectorAll: () => [...nodes],
     getElementById: () => host,
-    createElement: () => ({ children: [], append(...children) { this.children.push(...children); }, setAttribute() {}, remove() { nodes = nodes.filter(node => node !== this); } }),
+    createElement: () => ({ addEventListener() {}, children: [], append(...children) { this.children.push(...children); }, setAttribute() {}, remove() { nodes = nodes.filter(node => node !== this); } }),
     readyState: 'loading',
     addEventListener(name, fn) { listeners[name] = fn; }
   };
+  const window = { location, SeasonalThemesModel: model, addEventListener(name, fn) { listeners[name] = fn; } };
   vm.runInNewContext(fs.readFileSync('seasonal_themes.js', 'utf8'), {
-    document, window: { location, SeasonalThemesModel: model, addEventListener(name, fn) { listeners[name] = fn; } },
+    document, window,
     Date: { now: () => now }, URLSearchParams,
     setTimeout(fn, delay) { timers.set(++sequence, { fn, delay }); return sequence; },
     clearTimeout(id) { timers.delete(id); }
@@ -93,4 +94,26 @@ test('open page changes banners once, then restores normal colors and removes de
   listeners.popstate();
   assert.deepEqual([...classes], ['christmas']);
   assert.equal(nodes[0].children.length, 0, 'exit hides preview controls even during the same scheduled holiday');
+  location.search = '?themePreview=playoffs&page=league';
+  listeners.popstate();
+  assert.deepEqual([...classes], ['playoffs']);
+  assert.match(nodes[0].innerHTML, /championship-cup.svg/);
+  assert.match(nodes[0].innerHTML, /Eight players. Four rounds/);
+  assert.doesNotMatch(nodes[1].innerHTML, /<button/);
+  assert.equal(nodes[0].children[0].children[1].href, '/pickem-site/?page=league#standings');
+  location.search = '';
+  listeners.popstate();
+  assert.deepEqual([...classes], ['christmas']);
+  now = Date.parse('2027-01-15T00:00:00-05:00');
+  window.PickemPlayoffTheme.setRound(2);
+  assert.match(nodes[0].innerHTML, /Six players. Four semifinal spots./);
+  assert.match(nodes[0].innerHTML, /data-playoff-stage="2" aria-current="step"/);
+  assert.deepEqual([...classes], ['playoffs']);
+  window.PickemPlayoffTheme.setRound(4);
+  assert.match(nodes[0].innerHTML, /Both start at zero/);
+  assert.equal(nodes.length, 2);
+  window.PickemPlayoffTheme.setRound(0);
+  assert.equal(nodes.length, 0);
+  assert.deepEqual([...classes], []);
+  assert.equal(color, '#10151e');
 });
