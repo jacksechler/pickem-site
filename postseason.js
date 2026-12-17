@@ -3,7 +3,7 @@
   const $=id=>document.getElementById(id), cache=new Map();
   let latest=null, preview=null, correction=null, rendering=null;
   const fmt=v=>Number(v||0).toFixed(1).replace(/\.0$/,'');
-  const seedBonus=seed=>({1:10,2:8,3:7,4:5,5:4,6:3,7:2,8:0}[Number(seed)]??0);
+  const {standings,seedBonus,cutPosition}=window.PlayoffRaceModel;
   const label={active:'Active',eliminated:'Eliminated',champion:'Champion',runner_up:'Runner-up',projected_advance:'Projected to advance',projected_out:'Projected out',tiebreaker_pending:'Tiebreaker pending'};
   const date=v=>v?new Date(v+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric'}):'—';
   const stamp=v=>v?new Date(v).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}):'Review lock';
@@ -71,22 +71,44 @@
     let html='<section class="card ps-race"><div class="ps-heading"><div><div class="eyebrow">'+(official?'FINAL ROUND':'PLAYOFF RACE')+'</div><h2>'+esc(current.round.label)+'</h2></div><span class="ps-badge">'+current.round.participants_before+' → '+cut+'</span></div>';
     html+=(finals?'<p class="ps-note"><b>0–0 fresh start.</b> One championship week. Only finals picks count; earlier points and seed bonuses do not carry into this score.</p>':'');
     html+=(current.finalize_not_before?'<p class="ps-note">One extended semifinal card through '+date(current.ends_on)+'. The final cut opens '+stamp(current.finalize_not_before)+', after all scored results are entered.</p>':'');
-    html+='<div class="tablewrap"><table class="table ps-table"><caption class="ps-sr">'+(finals?'Finals-week standings. Both finalists start at zero.':'Cumulative playoff standings. One-time seed bonus plus correct playoff picks.')+'</caption><thead><tr><th class="ps-total-col">Total</th><th>Place / seed</th><th>Member</th><th>Seed bonus</th><th>This round</th><th>'+(finals?'Finals pts':'Playoff pts')+'</th><th>Status</th></tr></thead><tbody>';
+    const metrics=standings(data,current),boundary=cutPosition(current);
+    html+='<div class="ps-board-wrap"><table class="table ps-table ps-board">'+
+      '<caption class="ps-sr">'+(finals?'Championship standings. Both finalists start at zero.':'Playoff standings. Score includes the starting bonus and all correct playoff picks.')+'</caption>'+
+      '<thead><tr><th scope="col" class="ps-total-col">Score</th><th scope="col">Player</th>'+
+      '<th scope="col">This week</th><th scope="col">Move</th><th scope="col">Starting bonus</th>'+
+      '<th scope="col">Status</th></tr></thead><tbody>';
     current.rows.forEach((r,i)=>{
-      if(i===cut){
+      if(i===boundary.index){
         const cutMode=official?'ps-official-cut':current.locked?'ps-projected-cut':'ps-pending-cut';
-        const cutTitle=official?'OFFICIAL ADVANCEMENT CUT':current.locked?'⚠ DANGER ZONE · PROJECTED CUT LINE':'CUT LINE · PENDING LOCK';
-        const cutDetail=official?'TOP '+cut+' '+(cut===1?'WON THE TITLE':'OFFICIALLY ADVANCED'):current.locked?'BELOW THIS LINE = PROJECTED ELIMINATION · TOP '+cut+' ADVANCE':'TOP '+cut+' ADVANCE · PROJECTION WAITS FOR THE CARD TO LOCK';
-        html+='<tr class="ps-cut '+cutMode+'"><td colspan="7"><div class="ps-cut-banner"><span class="ps-cut-alert">'+cutTitle+'</span><strong>'+cutDetail+'</strong></div></td></tr>';
+        let cutTitle=official?'OFFICIAL ADVANCEMENT CUT':current.locked?'⚠ DANGER ZONE · PROJECTED CUT LINE':'CUT LINE · PENDING LOCK';
+        let cutDetail=official?'TOP '+cut+' '+(cut===1?'WON THE TITLE':'OFFICIALLY ADVANCED'):current.locked?'BELOW THIS LINE = PROJECTED ELIMINATION · TOP '+cut+' ADVANCE':'TOP '+cut+' ADVANCE · PROJECTION WAITS FOR THE CARD TO LOCK';
+        if(boundary.tied){
+          cutTitle=finals?'TIED FOR THE TITLE':'TIED AT THE CUT';
+          cutDetail=finals?'BOTH FINALISTS ARE LEVEL':'TOP '+cut+' ADVANCE · TIEBREAK PENDING';
+        }
+        html+='<tr class="ps-cut '+cutMode+'"><td colspan="6"><div class="ps-cut-banner"><span class="ps-cut-alert">'+cutTitle+'</span><strong>'+cutDetail+'</strong></div></td></tr>';
       }
-      const e=member(data,r.user_id),bonus=finals?0:Number(e?.starting_bonus??seedBonus(r.seed)),points=Number(r.cumulative_after)-bonus;
+      const {bonus,weekly,movement}=metrics[i];
+      const points=Number(r.cumulative_after)-bonus;
       const text=official?(r.advanced?(r.status_after==='champion'?'Champion':'Advanced'):label[r.status_after]):!current.locked?'Awaiting lock':label[r.projected_status];
-      const belowCut=!official&&current.locked&&i>=cut;
+      const belowCut=!official&&current.locked&&Number(r.round_rank)>cut;
       const tb=current.locked?'<small>TB: '+(r.round_tiebreaker_answer==null?'No entry':fmt(r.round_tiebreaker_answer))+(r.round_tiebreaker_distance==null?'':' · '+fmt(r.round_tiebreaker_distance)+' away')+'</small>':'';
       const rowClass=[r.user_id===session?.user?.id?'ps-my-row':'',belowCut?'ps-below-cut':''].filter(Boolean).join(' ');
-      html+='<tr class="'+rowClass+'"><td class="ps-total-col"><strong>'+fmt(r.cumulative_after)+'</strong></td><td><b>'+(r.tied?'T':'#')+r.round_rank+'</b><small>Seed #'+r.seed+'</small></td><th scope="row">'+window.MemberNames.marker(r)+esc(r.display_name)+(r.user_id===session?.user?.id?' <span class="ps-you">You</span>':'')+'</th><td>+'+fmt(bonus)+'</td><td>+'+r.round_correct+'</td><td>+'+fmt(points)+'</td><td><span class="ps-state '+(text==='Projected out'||text==='Eliminated'?'bad':'')+'">'+esc(text)+'</span>'+(belowCut?'<span class="ps-cut-tag">AT RISK</span>':'')+tb+'</td></tr>';
+      const rank=(r.tied?'T':'#')+r.round_rank;
+      html+='<tr class="ps-contender '+rowClass+'">'+
+        '<td class="ps-total-col"><strong>'+fmt(r.cumulative_after)+'</strong><small>'+fmt(points)+' pick pts</small></td>'+
+        '<th scope="row" class="ps-player"><span class="ps-position">'+rank+'</span> '+
+          window.MemberNames.marker(r)+esc(r.display_name)+(r.user_id===session?.user?.id?' <span class="ps-you">You</span>':'')+
+          '<small>Seed #'+r.seed+'</small></th>'+
+        '<td class="ps-stat" data-label="This week">+'+fmt(weekly)+'</td>'+
+        '<td class="ps-stat" data-label="Move">'+window.PlayoffRace.movementHtml(movement)+'</td>'+
+        '<td class="ps-stat" data-label="Starting bonus">+'+fmt(bonus)+'</td>'+
+        '<td class="ps-outlook"><span class="ps-state '+(text==='Projected out'||text==='Eliminated'?'bad':'')+'">'+esc(text)+'</span>'+
+          (belowCut?'<span class="ps-cut-tag">AT RISK</span>':'')+tb+'</td></tr>';
     });
-    html+='</tbody></table></div><p class="ps-note">'+(official?'Saved official round results.':current.tiebreaker_pending?'Tiebreaker pending. Equal totals stay tied until the actual result is entered.':'Ties use this round’s tiebreaker distance, then the frozen regular-season seed.')+(!current.tiebreaker_pending?' Actual tiebreaker: '+fmt(current.week.tiebreaker_result)+'.':'')+' Every correct scored pick adds 1. No placement points or bonuses.</p></section>';
+    const note=official?'Official results.':current.tiebreaker_pending?'Tied scores share a place until the tiebreaker is entered.':'Ties use tiebreaker distance, then seed.';
+    html+='</tbody></table></div><p class="ps-note">Arrows show places gained or lost since the week began. '+
+      note+(!current.tiebreaker_pending&&current.week?.tiebreaker_result!=null?' Actual tiebreaker: '+fmt(current.week.tiebreaker_result)+'.':'')+'</p></section>';
     return html;
   }
   function personal(data,id=session?.user?.id) {
@@ -211,7 +233,13 @@
   function copyText(data=latest) {
     const c=data?.current;if(!c)return 'Playoffs have not started.';
     const lines=['🏆 PICK’EM PLAYOFFS',c.round.label.toUpperCase(),c.round.participants_before+' ENTERED — TOP '+c.round.participants_after+' '+(c.round.participants_after===1?'WINS':'ADVANCE'),c.round.status==='finalized'?'FINAL':'PROVISIONAL',''];
-    c.rows.forEach((r,i)=>{if(i===c.round.participants_after)lines.push('— CUT LINE —');const e=member(data,r.user_id),bonus=Number(c.round.round_number)===4?0:Number(e?.starting_bonus??seedBonus(r.seed));lines.push((r.tied?'T':'#')+r.round_rank+' '+r.display_name+' — '+fmt(r.cumulative_after),'   Seed #'+r.seed+' • Start: +'+fmt(bonus)+' • '+(Number(c.round.round_number)===4?'Finals':'Playoff')+' picks: +'+fmt(Number(r.cumulative_after)-bonus));});
+    const metrics=standings(data,c),boundary=cutPosition(c);
+    c.rows.forEach((r,i)=>{
+      if(i===boundary.index)lines.push(boundary.tied?'— TIED AT THE CUT —':'— CUT LINE —');
+      const {bonus,weekly,movement}=metrics[i];
+      lines.push(fmt(r.cumulative_after)+' pts · '+(r.tied?'T':'#')+r.round_rank+' '+r.display_name+' '+window.PlayoffRace.movementText(movement),
+        '   This week +'+fmt(weekly)+' • Starting bonus +'+fmt(bonus)+' • Seed #'+r.seed);
+    });
     return lines.join('\n');
   }
   async function refreshAfterAction() {
@@ -301,12 +329,41 @@
   const oldProfile=window.renderPlayerProfile;
   window.renderPlayerProfile=async function(id){const out=await oldProfile.apply(this,arguments);try{const data=await load();$('postseasonProfile')?.remove();if(data?.settings.status!=='scheduled'&&member(data,id))$('playerBox').insertAdjacentHTML('beforeend','<div id="postseasonProfile">'+personal(data,id)+'</div>');}catch{}return out;};
   const oldStandings=window.renderStandings;
-  window.renderStandings=async function(){const out=await oldStandings.apply(this,arguments);try{const data=await load();if(data?.settings.frozen_at){
-    const box=$('standingsBox'),copyButton=$('copySeasonStandingsBtn');const chart=[...box.querySelectorAll('.card')].find(c=>c.querySelector('.eyebrow')?.textContent==='SEASON MOVEMENT');
-    const titleHistory=box.querySelector('#championshipHistoryBox');
-    box.innerHTML='<section class="card"><div class="eyebrow">FINAL REGULAR SEASON STANDINGS</div><h2>Regular-season champion: '+esc(data.entries.find(e=>e.seed===1)?.display_name||'')+'</h2><p class="ps-note">Frozen at playoff start. Postseason results appear in Playoffs.</p><div class="tablewrap"><table class="table ps-table"><thead><tr><th>Seed</th><th>Member</th><th>Regular-season points</th></tr></thead><tbody>'+data.entries.map(e=>'<tr><td>#'+e.seed+'</td><td>'+window.MemberNames.marker(e)+esc(e.display_name)+'</td><td>'+fmt(e.regular_season_points)+'</td></tr>').join('')+'</tbody></table></div></section>';if(chart)box.append(chart);if(titleHistory)box.append(titleHistory);
-    if(copyButton){const actions=document.createElement('div');actions.className='ps-actions';actions.append(copyButton);box.prepend(actions);}
-  }}catch{}return out;};
+  window.renderStandings=async function(){
+    const out=await oldStandings.apply(this,arguments);
+    try{
+      const data=await load();
+      if(!data?.settings.frozen_at)return out;
+      const box=$('standingsBox'),copyButton=$('copySeasonStandingsBtn');
+      const chart=[...box.querySelectorAll('.card')].find(c=>c.querySelector('.eyebrow')?.textContent==='SEASON MOVEMENT');
+      const titleHistory=box.querySelector('#championshipHistoryBox');
+      const winner=data.entries.find(e=>e.seed===1);
+      box.innerHTML='<div id="psStandingsLive">'+raceTable(data)+'</div>'+
+        '<section class="card ps-frozen"><div class="eyebrow">FINAL REGULAR SEASON STANDINGS</div>'+
+        '<h2>Regular-season champion: '+esc(winner?.display_name||'')+'</h2>'+
+        '<table class="table ps-archive"><thead><tr><th>Score</th><th>Player</th><th>Starting bonus</th></tr></thead><tbody>'+
+        data.entries.map(e=>'<tr><td><strong>'+fmt(e.regular_season_points)+'</strong></td><td>#'+e.seed+' '+
+          window.MemberNames.marker(e)+esc(e.display_name)+'</td><td>+'+fmt(e.starting_bonus??seedBonus(e.seed))+'</td></tr>').join('')+
+        '</tbody></table></section>';
+      if(chart)box.append(chart);
+      if(titleHistory)box.append(titleHistory);
+      if(copyButton)box.querySelector('.ps-frozen').append(copyButton);
+    }catch(error){console.debug('Playoff standings unavailable',error);}
+    return out;
+  };
+  async function refreshStandings(){
+    const host=$('psStandingsLive');
+    if(!host||document.hidden||!session||$('standings').classList.contains('hidden'))return;
+    try{
+      const data=await load(currentSeason(),null,true);
+      if(!data||host!==$('psStandingsLive'))return;
+      if(!data.settings.frozen_at){window.renderStandings();return;}
+      const markup=raceTable(data);
+      if(host.innerHTML!==markup)host.innerHTML=markup;
+    }catch(error){console.debug('Playoff standings refresh failed',error);}
+  }
+  setInterval(refreshStandings,20000);
+  document.addEventListener('visibilitychange',refreshStandings);
   const oldStats=window.renderStats;
   window.renderStats=async function(){const out=await oldStats.apply(this,arguments);try{const data=await load();$('postseasonStats')?.remove();if(data&&data.settings.status!=='scheduled')$('statsBox').insertAdjacentHTML('beforeend','<div id="postseasonStats">'+personal(data,$('statsViewSelect')?.value==='league'?session.user.id:$('statsViewSelect')?.value)+'</div>');}catch{}return out;};
   setInterval(()=>{if(!document.hidden&&session&&!$('playoffs').classList.contains('hidden')&&!correction)renderPage();},20000);

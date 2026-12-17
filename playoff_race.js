@@ -65,6 +65,17 @@
     if(['tiebreaker','projected_advance'].includes(kind))return 'watch';
     return 'neutral';
   }
+  function movementText(change){
+    if(!change)return '—';
+    return (change>0?'↑ ':'↓ ')+Math.abs(change);
+  }
+  function movementHtml(change){
+    const direction=change>0?'up':change<0?'down':'even';
+    const label=change==null?'Movement unavailable':change===0?'No change':
+      (change>0?'Up ':'Down ')+Math.abs(change)+(Math.abs(change)===1?' place':' places');
+    return '<span class="ps-move ps-move-'+direction+'" title="'+label+'"><span aria-hidden="true">'+
+      movementText(change)+'</span><span class="ps-sr">'+label+'</span></span>';
+  }
   function stageCards(round){
     if(!round.members.length)
       return '<div class="ps-road-empty"><strong>Field to be determined</strong><p>Participants appear here when the preceding round is finalized. No projected names are treated as official qualifiers.</p></div>';
@@ -114,9 +125,14 @@
     else if(s.tiebreakerPending&&s.kind!=='official')html+='<p class="ps-road-notice">The actual round tiebreaker is not entered. Tied players near the cut are not officially ranked yet.</p>';
     html+='<div class="ps-survival-list" aria-label="Select a contender">'+s.rows.map((r,i)=>{
       const active=r.id===selected?.id,me=r.id===viewerId();
-      const rank=r.rank?'#'+r.rank:'—';
-      return (i===s.cut?'<div class="ps-survival-cut">ADVANCEMENT CUT · TOP '+s.cut+'</div>':'')+
-        '<button type="button" class="ps-survival-row '+statusClass(r.kind)+(active?' selected':'')+'" data-survival-member="'+safe(r.id)+'" aria-pressed="'+active+'"><span class="ps-survival-rank">'+safe(rank)+'</span><span class="ps-survival-name"><b>'+window.MemberNames.marker(r)+safe(r.name)+(me?' · YOU':'')+'</b><small>Seed #'+safe(r.seed??'—')+'</small></span><span class="ps-survival-points">'+safe(number(r.total))+' <small>PTS</small></span><span class="ps-survival-label '+statusClass(r.kind)+'">'+safe(labels[r.kind]||'Active')+'</span></button>';
+      const rank=r.rank?(r.tied?'T':'#')+r.rank:'—';
+      const cutLabel=s.cutPosition.tied?'TIED AT THE CUT':'ADVANCEMENT CUT · TOP '+s.cut;
+      return (i===s.cutPosition.index?'<div class="ps-survival-cut">'+cutLabel+'</div>':'')+
+        '<button type="button" class="ps-survival-row '+statusClass(r.kind)+(active?' selected':'')+'" data-survival-member="'+safe(r.id)+'" aria-pressed="'+active+'">'+
+          '<strong class="ps-survival-points">'+safe(number(r.total))+' <small>PTS</small></strong>'+
+          '<span class="ps-survival-name"><b>'+safe(rank)+' '+window.MemberNames.marker(r)+safe(r.name)+(me?' · YOU':'')+'</b>'+
+          '<small>Seed #'+safe(r.seed??'—')+' · +'+number(r.roundCorrect)+' this week · +'+number(r.bonus)+' starting bonus</small></span>'+
+          movementHtml(r.movement)+'<span class="ps-survival-label '+statusClass(r.kind)+'">'+safe(labels[r.kind]||'Active')+'</span></button>';
     }).join('')+'</div>'+selectedSituation(s,selected);
     html+='<p class="ps-survival-footnote">Mathematically clinched / cannot advance uses the maximum points each opponent could still earn. All other statuses are projections; tiebreakers and future answers can change the cut. Official eliminations happen only when the commissioner finalizes a round.</p></section>';
     return html;
@@ -147,7 +163,7 @@
     lastData=data;
     paint(data);
   }
-  window.PlayoffRace={render,showRound(number){
+  window.PlayoffRace={render,movementHtml,movementText,showRound(number){
     const n=Number(number);
     if(Number.isInteger(n)&&n>=1&&n<=5){selectedRound=n;roundSelectionManual=true;paint(lastData);}
   }};

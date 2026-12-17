@@ -53,7 +53,9 @@ test('history scripts and stylesheet load after the shared championship model',(
   const ui=html.indexOf('championship_history.js?');
   assert.ok(model>0&&historyModel>model&&ui>historyModel);
   assert.match(html,/championship_history\.css\?v=2/);
-  assert.match(html,/stats_v2\.js\?v=12/);
+  const standings = html.indexOf('stats_v2.js?v=13');
+  const playoffs = html.indexOf('playoff_race_model.js?v=3');
+  assert.ok(playoffs > 0 && standings > playoffs, 'Standings need the seed bonus rules on first render');
 });
 test('standings source mounts history both before and after Week 1',()=>{
   const source=read('stats_v2.js');

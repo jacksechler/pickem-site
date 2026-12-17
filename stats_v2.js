@@ -9,7 +9,7 @@
   async function loadPublishedData(){
     const [profiles, weeks, scores] = await Promise.all([
       db('profiles?select=id,display_name,username,role'),
-      db('weeks?phase=eq.regular&status=eq.published&select=id,number,name,published_at,status,season_id&order=number.asc'),
+      db('weeks?phase=eq.regular&status=eq.published&select=id,number,name,published_at,status,season_id,tiebreaker_result&order=number.asc'),
       db('week_scores?select=*,weeks!inner(phase)&weeks.phase=eq.regular')
     ]);
     const publishedIds = new Set(weeks.map(w => w.id));
@@ -37,12 +37,13 @@
 
       const latestWeek = weeks[weeks.length-1];
       const earlierWeekIds = new Set(weeks.slice(0,-1).map(w=>w.id));
-      const totals = {}, correct = {}, questions = {}, latestScores = {}, priorTotals = {};
+      const totals = {}, correct = {}, questions = {}, latestScores = {}, priorTotals = {}, wins = {};
 
       scores.forEach(s=>{
         totals[s.user_id] = (totals[s.user_id]||0) + n(s.total_points);
         correct[s.user_id] = (correct[s.user_id]||0) + n(s.correct_count);
         questions[s.user_id] = (questions[s.user_id]||0) + n(s.question_count);
+        if(n(s.placement)===1) wins[s.user_id]=(wins[s.user_id]||0)+1;
         if(s.week_id===latestWeek.id) latestScores[s.user_id]=s;
         if(earlierWeekIds.has(s.week_id)) priorTotals[s.user_id]=(priorTotals[s.user_id]||0)+n(s.total_points);
       });
@@ -52,6 +53,15 @@
       const previousIds = Object.keys(priorTotals).sort((a,b)=>priorTotals[b]-priorTotals[a] || nameOfId(a).localeCompare(nameOfId(b)));
       const previousRank = Object.fromEntries(previousIds.map((id,i)=>[id,i+1]));
 
+      // Match the postseason seed preview, including its tiebreakers. The regular
+      // leaderboard itself keeps its published total and existing ranking.
+      const distance = id => {
+        const guess=latestScores[id]?.tiebreaker_answer;
+        if(guess==null || latestWeek.tiebreaker_result==null)return Infinity;
+        return Math.abs(Number(guess)-Number(latestWeek.tiebreaker_result));
+      };
+      const seeds=currentIds.slice().sort((a,b)=>totals[b]-totals[a] || correct[b]-correct[a] ||
+        n(wins[b])-n(wins[a]) || distance(a)-distance(b) || a.localeCompare(b));
       const movementHtml = (id,currentRank) => {
         if(weeks.length<2 || !previousRank[id]) return '<span class="muted">—</span>';
         const move = previousRank[id]-currentRank;
@@ -60,25 +70,26 @@
         return '<span class="muted" style="font-weight:850">—</span>';
       };
 
-      let h = '<div class="notice"><b>Season Standings</b><div class="muted">Ordered by total season points through '+esc(latestWeek.name||('Week '+latestWeek.number))+'.</div></div>';
-      h += '<div>';
+      let h = '<div class="notice"><b>Season standings</b><div class="muted">Through '+
+        esc(latestWeek.name||('Week '+latestWeek.number))+'. Starting bonuses are projected from the current playoff seeds.</div></div>';
+      h += '<div class="season-score-list">';
       currentIds.forEach((id,i)=>{
         const player = profiles.find(p=>p.id===id);
         const rank = i+1;
         const last = latestScores[id];
         const seasonPct = questions[id] ? correct[id]/questions[id]*100 : 0;
-        h += '<div class="card" style="padding:16px 18px;margin:10px 0">'+
-          '<div style="display:flex;align-items:center;gap:14px">'+
-            '<div style="width:38px;font-size:22px;font-weight:950;color:var(--muted)">#'+rank+'</div>'+
-            '<div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:950;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+window.MemberNames.marker(player)+esc(profileName(player))+'</div></div>'+
-            '<div style="text-align:right"><div style="font-size:27px;line-height:1;font-weight:950;color:var(--accent)">'+fmt(totals[id])+'</div><div class="mini">season pts</div></div>'+
-          '</div>'+
-          '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:15px;padding-top:13px;border-top:1px solid var(--line);text-align:center">'+
-            '<div><div class="mini">LAST WEEK FINISH</div><div style="font-size:17px;font-weight:950;margin-top:3px">'+(last&&last.placement?'#'+last.placement:'—')+'</div></div>'+
-            '<div><div class="mini">MOVEMENT</div><div style="font-size:17px;margin-top:3px">'+movementHtml(id,rank)+'</div></div>'+
-            '<div><div class="mini">SEASON PICK %</div><div style="font-size:17px;font-weight:950;margin-top:3px">'+seasonPct.toFixed(1)+'%</div></div>'+
-          '</div>'+
-        '</div>';
+        const weekPoints = last?.total_points;
+        const weekLabel = weekPoints==null?'—':(Number(weekPoints)>0?'+':'')+fmt(weekPoints);
+        const seed = seeds.indexOf(id)+1;
+        const bonus = window.PlayoffRaceModel.seedBonus(seed);
+        h += '<div class="card season-score-row">'+
+          '<div class="season-score"><strong>'+fmt(totals[id])+'</strong><small>Season pts</small></div>'+
+          '<div class="season-member"><b>#'+rank+' '+window.MemberNames.marker(player)+'<span>'+esc(profileName(player))+'</span></b>'+
+          '<small>'+seasonPct.toFixed(1)+'% correct'+(last?.placement?' · Finished #'+last.placement+' in Week '+latestWeek.number:'')+'</small></div>'+
+          '<div><small>Week '+latestWeek.number+' pts</small><b>'+weekLabel+'</b></div>'+
+          '<div><small>Movement</small><b>'+movementHtml(id,rank)+'</b></div>'+
+          '<div><small>Starting bonus</small><b title="Projected seed #'+seed+'">+'+bonus+'</b></div>'+
+          '</div>';
       });
       h += '</div>';
 

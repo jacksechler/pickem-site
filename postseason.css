@@ -114,23 +114,23 @@
   box-shadow: inset 0 -3px #8f6c28;
 }
 .clean-ui #playoffBox .ps-funnel .ps-stage-current b { color: #211c10; }
-.clean-ui #playoffBox .ps-race {
+.clean-ui :is(#playoffBox,#psStandingsLive) .ps-race {
   border-color: #5b4b2e;
   border-top: 2px solid #d9b45a;
   background: linear-gradient(145deg, #1d2735, #19212d 62%);
 }
-.clean-ui #playoffBox .ps-race .ps-heading .ps-badge {
+.clean-ui :is(#playoffBox,#psStandingsLive) .ps-race .ps-heading .ps-badge {
   background: #dcb95813;
   border-color: #776137;
   color: #e5cb82;
   font-weight: 700;
 }
-.clean-ui #playoffBox .ps-badge {
+.clean-ui :is(#playoffBox,#psStandingsLive) .ps-badge {
   border-color: #665532;
   background: #dcb9580b;
   color: #d7c181;
 }
-.clean-ui #playoffBox .ps-total-col {
+.clean-ui :is(#playoffBox,#psStandingsLive) .ps-total-col {
   position: sticky;
   left: 0;
   z-index: 2;
@@ -140,19 +140,19 @@
   font-weight: 800;
   box-shadow: 1px 0 0 #665532;
 }
-.clean-ui #playoffBox .ps-table thead .ps-total-col {
+.clean-ui :is(#playoffBox,#psStandingsLive) .ps-table thead .ps-total-col {
   z-index: 4;
   color: #f6d991;
   background: #332b1b;
 }
-.clean-ui #playoffBox .ps-total-col strong {
+.clean-ui :is(#playoffBox,#psStandingsLive) .ps-total-col strong {
   font-size: .98rem;
   letter-spacing: -.02em;
 }
-.clean-ui #playoffBox .ps-table .ps-my-row > .ps-total-col {
+.clean-ui :is(#playoffBox,#psStandingsLive) .ps-table .ps-my-row > .ps-total-col {
   box-shadow: inset 3px 0 #efcf78, 1px 0 0 #665532;
 }
-.clean-ui #playoffBox .ps-state:not(.bad) {
+.clean-ui :is(#playoffBox,#psStandingsLive) .ps-state:not(.bad) {
   color: #dfc779;
   font-weight: 650;
 }
@@ -197,12 +197,12 @@
 }
 
 /* Projected playoff cut: clear danger-zone treatment without confusing it with the official cut. */
-#playoffBox .ps-cut.ps-projected-cut td {
+:is(#playoffBox,#psStandingsLive) .ps-cut.ps-projected-cut td {
   padding: 0 !important;
   border: 0;
   background: transparent !important;
 }
-#playoffBox .ps-cut-banner {
+:is(#playoffBox,#psStandingsLive) .ps-cut-banner {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -215,7 +215,7 @@
   color: #ffe6e9;
   box-shadow: inset 0 0 0 1px #ff52651c, 0 4px 18px #5a101d30;
 }
-#playoffBox .ps-cut-alert {
+:is(#playoffBox,#psStandingsLive) .ps-cut-alert {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -228,45 +228,45 @@
   letter-spacing: .09em;
   line-height: 1.4;
 }
-#playoffBox .ps-cut-banner strong {
+:is(#playoffBox,#psStandingsLive) .ps-cut-banner strong {
   font-size: .75rem;
   font-weight: 850;
   letter-spacing: .055em;
   line-height: 1.5;
 }
-#playoffBox .ps-cut.ps-pending-cut td {
+:is(#playoffBox,#psStandingsLive) .ps-cut.ps-pending-cut td {
   color: var(--gold);
   background: #f3ce7b09;
 }
-#playoffBox .ps-cut.ps-official-cut td {
+:is(#playoffBox,#psStandingsLive) .ps-cut.ps-official-cut td {
   color: var(--gold);
   background: #f3ce7b10;
 }
-#playoffBox .ps-table .ps-below-cut > td,
-#playoffBox .ps-table .ps-below-cut > th {
+:is(#playoffBox,#psStandingsLive) .ps-table .ps-below-cut > td,
+:is(#playoffBox,#psStandingsLive) .ps-table .ps-below-cut > th {
   background: #391820 !important;
   border-bottom-color: #6d2c38 !important;
 }
-#playoffBox .ps-table .ps-below-cut > .ps-total-col {
+:is(#playoffBox,#psStandingsLive) .ps-table .ps-below-cut > .ps-total-col {
   z-index: 3;
   color: #ffb2bb !important;
   background: #4c1924 !important;
   box-shadow: inset 4px 0 #ff5265, 1px 0 0 #873443;
 }
-#playoffBox .ps-table .ps-below-cut > .ps-total-col strong {
+:is(#playoffBox,#psStandingsLive) .ps-table .ps-below-cut > .ps-total-col strong {
   color: #ffc0c7;
 }
-#playoffBox .ps-table .ps-below-cut th[scope="row"] {
+:is(#playoffBox,#psStandingsLive) .ps-table .ps-below-cut th[scope="row"] {
   color: #ffe1e5;
 }
-#playoffBox .ps-table .ps-below-cut .ps-state.bad {
+:is(#playoffBox,#psStandingsLive) .ps-table .ps-below-cut .ps-state.bad {
   display: inline-block;
   color: #ff8795;
   font-weight: 850;
   text-transform: uppercase;
   letter-spacing: .015em;
 }
-#playoffBox .ps-cut-tag {
+:is(#playoffBox,#psStandingsLive) .ps-cut-tag {
   display: table;
   margin-top: 5px;
   padding: 2px 6px;
@@ -279,7 +279,7 @@
   letter-spacing: .1em;
 }
 @media (prefers-reduced-motion: no-preference) {
-  #playoffBox .ps-cut.ps-projected-cut .ps-cut-banner {
+  :is(#playoffBox,#psStandingsLive) .ps-cut.ps-projected-cut .ps-cut-banner {
     animation: ps-danger-glow 3.2s ease-in-out infinite;
   }
   @keyframes ps-danger-glow {
@@ -288,3 +288,96 @@
   }
 }
 
+
+/* Score first on both standing boards. Keep the breakdown in view on narrow cards. */
+.ps-board-wrap, .season-score-list { container-type: inline-size; min-width: 0; }
+.clean-ui .ps-board-wrap .ps-board { min-width: 0; width: 100%; border-collapse: collapse; }
+.clean-ui .ps-board :is(th,td), .clean-ui .ps-archive :is(th,td) {
+  padding: 12px 10px;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.4;
+}
+.clean-ui .ps-board .ps-contender > .ps-player { color: var(--text); font-size: .93rem; overflow-wrap: anywhere; }
+.clean-ui .ps-board .ps-player small, .clean-ui .ps-board .ps-total-col small {
+  display: block;
+  font-size: .72rem;
+  font-weight: 500;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.clean-ui .ps-board .ps-position { color: var(--muted); margin-right: .25em; }
+.clean-ui .ps-board .ps-stat { font-size: .95rem; font-weight: 700; }
+.clean-ui :is(#playoffBox,#psStandingsLive) .ps-board .ps-total-col strong,
+.clean-ui .ps-board .ps-total-col strong, .clean-ui .ps-archive strong {
+  font-size: 1.42rem;
+  font-weight: 850;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.clean-ui .ps-archive strong { color: var(--gold); font-size: 1.12rem; }
+.clean-ui .ps-archive { width: 100%; min-width: 0; }
+.clean-ui .ps-archive :is(th,td):last-child { text-align: right; }
+.clean-ui .ps-frozen .btn { margin-top: 14px; }
+.ps-move { white-space: nowrap; font-weight: 850; font-variant-numeric: tabular-nums; }
+.ps-move-up { color: var(--green); }
+.ps-move-down { color: var(--red); }
+.ps-move-even { color: var(--muted); }
+.clean-ui .season-score-row {
+  display: grid;
+  grid-template-columns: minmax(80px, .85fr) minmax(150px, 2.35fr) repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0;
+  padding: 16px 18px;
+  font-variant-numeric: tabular-nums;
+}
+.season-score-row > div { min-width: 0; text-align: center; }
+.season-score-row::before { grid-column: 1 / -1; }
+.season-score-row > :is(.season-member,.season-score) { text-align: left; }
+.season-score-row strong { font-size: 1.65rem; color: var(--accent); font-weight: 850; line-height: 1.1; }
+.season-score-row b { display: block; font-size: 1rem; font-weight: 750; overflow-wrap: anywhere; }
+.season-score-row small { display: block; color: var(--muted); font-size: .75rem; line-height: 1.35; margin-block: 3px; }
+@container (max-width: 690px) {
+  .clean-ui .season-score-list .season-score-row {
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: 12px 6px;
+    padding: 14px 12px;
+    align-items: start;
+  }
+  .season-score-row .season-member { grid-column: 2 / -1; align-self: center; }
+  .season-score-row > div:nth-child(n+3) { border-top: 1px solid var(--line); padding-top: 7px; }
+  .season-score-row > div:nth-child(n+3) small { min-height: 2.7em; display: grid; place-items: center; }
+  .clean-ui .ps-board-wrap .ps-board, .clean-ui .ps-board tbody, .clean-ui .ps-board .ps-cut { display: block; }
+  .clean-ui .ps-board thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .clean-ui .ps-board .ps-contender {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    align-items: stretch;
+    border-top: 1px solid var(--line);
+    padding-block: 5px;
+  }
+  .clean-ui .ps-board .ps-contender > :is(th,td) { border: 0; padding: 8px 6px; min-width: 0; }
+  .clean-ui :is(#playoffBox,#psStandingsLive) .ps-board .ps-contender > .ps-total-col {
+    min-width: 0;
+    text-align: center;
+    position: static;
+    border-radius: 6px;
+  }
+  .clean-ui .ps-board .ps-player { grid-column: 2 / 4; align-self: center; }
+  .clean-ui .ps-board .ps-contender .ps-stat { display: flex; flex-direction: column; text-align: center; gap: 3px; }
+  .ps-board .ps-stat::before {
+    content: attr(data-label);
+    font-size: .71rem;
+    line-height: 1.25;
+    color: var(--muted);
+    font-weight: 550;
+    flex: 1;
+    display: grid;
+    place-items: center;
+  }
+  .clean-ui .ps-board .ps-outlook { grid-column: 1 / -1; display: flex; gap: 5px 8px; flex-wrap: wrap; align-items: center; }
+  .clean-ui .ps-board .ps-outlook :is(small,.ps-cut-tag) { margin: 0; }
+  .clean-ui .ps-board .ps-cut td { display: block; white-space: normal; }
+  .clean-ui .ps-board .ps-below-cut { background: #391820; }
+}

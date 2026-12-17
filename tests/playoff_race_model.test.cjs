@@ -134,3 +134,39 @@ test('no caller-provided scores or cut values are mutated by modeling',()=>{
   M.survival(d);M.road(d);
   assert.equal(JSON.stringify(d),before);
 });
+
+test('standings compare each score with the same field at the start of the week',()=>{
+  const d=make({number:2,values:[38,35,33,30,30,26]});
+  const opening=[22,21,19,20,18,17];
+  d.current.rows.forEach((r,i)=>{
+    r.cumulative_before=String(opening[i]);
+    r.round_correct=r.cumulative_after-opening[i];
+    if(i===3||i===4){r.round_rank=4;r.tied=true;}
+  });
+  d.entries[2].starting_bonus=2;
+  const original=JSON.stringify(d);
+  const metrics=M.standings(d);
+  assert.deepEqual(metrics.map(r=>r.movement),[0,0,1,-1,1,0]);
+  assert.deepEqual(metrics.map(r=>r.weekly),[16,14,14,10,12,9]);
+  assert.equal(metrics[2].bonus,2);
+  assert.deepEqual(M.cutPosition(d.current),{index:3,tied:true});
+  assert.equal(M.survival(d).rows[4].movement,1);
+  assert.equal(JSON.stringify(d),original);
+  d.current.rows[4].round_rank=5;
+  assert.deepEqual(M.cutPosition(d.current),{index:4,tied:false});
+});
+
+test('opening seed bonuses, historical rows and the championship reset use their own baselines',()=>{
+  const first=make({values:[10,8,7,5,4,3,2,0]});
+  first.entries.forEach(e=>delete e.starting_bonus);
+  assert.deepEqual(M.standings(first).map(m=>m.bonus),[10,8,7,5,4,3,2,0]);
+  assert.ok(M.standings(first).every(m=>m.movement===0));
+  const finals=make({number:4,values:[0,0]});
+  finals.current.rows.forEach((r,i)=>{r.round_rank=1;r.cumulative_before=90-i;});
+  assert.ok(M.standings(finals).every(m=>m.bonus===0&&m.movement===0&&m.startRank===1));
+  finals.current.rows[1].round_rank=2;
+  finals.current.rows[0].round_correct=3;
+  finals.current.rows[0].cumulative_after=3;
+  assert.deepEqual(M.standings(finals).map(m=>m.movement),[0,-1]);
+  assert.equal(M.standings(finals).at(0).weekly,3);
+});

@@ -13,6 +13,44 @@
   ];
   const numeric=x=>x!==null&&x!==undefined&&x!==''&&Number.isFinite(Number(x));
   const val=(x,fallback=null)=>numeric(x)?Number(x):fallback;
+  // Compare with the same field at the start of this card. An opening tie
+  // shares one place, including the 0–0 reset before the championship.
+  function standings(data,current=data?.current){
+    if(!current?.round||!Array.isArray(current.rows))return [];
+    const finals=Number(current.round.round_number)===4;
+    const entries=new Map((data.entries||[]).map(e=>[e.user_id,e]));
+    const opening=current.rows.map(row=>{
+      if(finals)return 0;
+      if(numeric(row.cumulative_before))return Number(row.cumulative_before);
+      if(numeric(row.cumulative_after)&&numeric(row.round_correct))
+        return Number(row.cumulative_after)-Number(row.round_correct);
+      return null;
+    });
+    const complete=opening.every(Number.isFinite);
+    return current.rows.map((row,i)=>{
+      const entry=entries.get(row.user_id);
+      const seed=val(row.seed, val(entry?.seed));
+      const bonus=finals?0:val(entry?.starting_bonus,seedBonus(seed));
+      const weekly=val(row.round_correct,0);
+      const startRank=complete?1+opening.filter(score=>score>opening[i]).length:null;
+      const rank=val(row.round_rank);
+      const movement=startRank!==null&&rank!==null?startRank-rank:null;
+      return {seed,bonus,weekly,startRank,movement};
+    });
+  }
+  function seedBonus(seed){
+    return [10,8,7,5,4,3,2,0][Number(seed)-1]??0;
+  }
+  function cutPosition(current){
+    const cut=Number(current.round.participants_after);
+    const firstOut=current.rows[cut];
+    const rank=val(firstOut?.round_rank);
+    // The server gives a shared rank while the tiebreaker is unresolved.
+    if(rank!==null && rank>0 && rank<=cut && current.round.status!=='finalized'){
+      return {index:rank-1,tied:true};
+    }
+    return {index:cut,tied:false};
+  }
   function countRemaining(c){
     const total=val(c?.question_count),done=val(c?.decided_count);
     return total!==null&&done!==null&&total>=0&&done>=0&&done<=total?total-done:null;
@@ -79,12 +117,14 @@
       return {kind:'unavailable',reason:'Advancement cut data is incomplete.'};
     const remaining=countRemaining(current);
     const final=current.round.status==='finalized';
-    const rows=current.rows.map(row=>{
+    const metrics=standings(data);
+    const rows=current.rows.map((row,index)=>{
       const kind=statusFor(row,current,current.rows);
       return {
         id:row.user_id,name:row.display_name||'Member',seed:val(row.seed),
-        total:val(row.cumulative_after),roundCorrect:val(row.round_correct,0),
-        rank:val(row.round_rank),sortIndex:val(row.sort_index),
+        total:val(row.cumulative_after),roundCorrect:metrics[index].weekly,
+        bonus:metrics[index].bonus,movement:metrics[index].movement,
+        rank:val(row.round_rank),tied:!!row.tied,sortIndex:val(row.sort_index),
         kind,official:final,reason:situation(row,current,current.rows,kind),
         advancing:['advanced','champion','clinched_math','projected_advance'].includes(kind),
         mathematicallyCertain:final||['clinched_math','eliminated_math'].includes(kind)
@@ -96,7 +136,7 @@
       projectedOut:rows.filter(r=>r.kind==='projected_out').length,
       unresolved:rows.filter(r=>['tiebreaker','pending','not_locked'].includes(r.kind)).length
     };
-    return {kind:final?'official':current.locked?'live':'prelock',cut,remaining,rows,
+    return {kind:final?'official':current.locked?'live':'prelock',cut,cutPosition:cutPosition(current),remaining,rows,
       counts,roundNumber:Number(current.round.round_number),
       roundLabel:current.round.label||'Playoff round',tiebreakerPending:!!current.tiebreaker_pending,
       locked:!!current.locked,revision:current.revision};
@@ -163,5 +203,5 @@
     return {rounds,champion,phase:data?.settings?.status||'scheduled',
       currentRound:val(data?.current?.round?.round_number,1)};
   }
-  return {survival,road,roundField,countRemaining,statusFor,STAGES};
+  return {survival,road,roundField,countRemaining,statusFor,standings,seedBonus,cutPosition,STAGES};
 });
