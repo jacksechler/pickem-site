@@ -208,7 +208,7 @@
     const names=Object.fromEntries(profiles.map(p=>[p.id,pname(p)]));
     const totals={},correct={},qcount={};
     scores.forEach(s=>{
-      totals[s.user_id]=(totals[s.user_id]||0)+num(s.total_points);
+      totals[s.user_id]=(totals[s.user_id]||0)+seasonPoints(s);
       correct[s.user_id]=(correct[s.user_id]||0)+num(s.correct_count);
       qcount[s.user_id]=(qcount[s.user_id]||0)+num(s.question_count);
     });

@@ -78,7 +78,7 @@
        const row={id:s.user_id,weekId:week.id,weekName:week.name||'Week '+week.number,
          weekNumber:Number(week.number),correct,questions,points,placement,
          pickRate:pct(correct,questions),unicorns:value(s.unicorn_count),upsets:value(s.upset_count)};
-       member.weeks.push(row);member.points+=points;member.correct+=correct;member.questions+=questions;
+       member.weeks.push(row);member.points+=points+value(s.cfp_bracket_points);member.correct+=correct;member.questions+=questions;
        if(placement===1)member.wins++;
        if(placement===2)member.runnerUps++;
        if(placement<=3)member.podiums++;
@@ -113,7 +113,7 @@
      const bestWeek=[...w].sort((a,b)=>b.correct-a.correct||a.placement-b.placement)[0]||null;
      let longestWinRun=0,run=0;
      for(const row of w){run=row.placement===1?run+1:0;longestWinRun=Math.max(longestWinRun,run);}
-     return {...m,pickRate:rate,averagePoints:w.length?m.points/w.length:0,
+     return {...m,pickRate:rate,averagePoints:w.length?w.reduce((sum,row)=>sum+row.points,0)/w.length:0,
        averageFinish:w.length?w.reduce((a,b)=>a+b.placement,0)/w.length:null,
        recentRate,recentQuestions,trend,bestWeek,longestWinRun,
        lastFive:w.slice(-5).map(row=>row.placement),

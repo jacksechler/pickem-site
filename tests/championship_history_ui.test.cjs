@@ -49,11 +49,11 @@ function boot(){
 test('history scripts and stylesheet load after the shared championship model',()=>{
   const html=read('index.html');
   const model=html.indexOf('championship_odds_model.js?');
-  const historyModel=html.indexOf('championship_history_model.js?v=3');
+  const historyModel=html.indexOf('championship_history_model.js?v=4');
   const ui=html.indexOf('championship_history.js?');
   assert.ok(model>0&&historyModel>model&&ui>historyModel);
   assert.match(html,/championship_history\.css\?v=2/);
-  const standings = html.indexOf('stats_v2.js?v=13');
+  const standings = html.indexOf('stats_v2.js?v=14');
   const playoffs = html.indexOf('playoff_race_model.js?v=3');
   assert.ok(playoffs > 0 && standings > playoffs, 'Standings need the seed bonus rules on first render');
 });
@@ -106,7 +106,7 @@ test('frozen postseason standings preserve both ranking and championship odds ch
 });
 test('background worker imports the same historical and championship forecast engines',()=>{
   const worker=read('championship_history_worker.js');
-  assert.match(worker,/importScripts\('championship_odds_model\.js\?v=2','championship_history_model\.js\?v=3'\)/);
+  assert.match(worker,/importScripts\('championship_odds_model\.js\?v=2','championship_history_model\.js\?v=4'\)/);
   assert.match(worker,/postMessage\(\{requestId,type:'done',snapshots\}\)/);
   new Function(worker);
 });

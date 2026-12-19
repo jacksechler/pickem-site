@@ -95,11 +95,11 @@
     const latest=weeks[weeks.length-1], priorIds=new Set(weeks.slice(0,-1).map(w=>w.id));
     const totals={},correct={},questions={},latestScore={},priorTotals={};
     scores.forEach(s=>{
-      totals[s.user_id]=(totals[s.user_id]||0)+n(s.total_points);
+      totals[s.user_id]=(totals[s.user_id]||0)+seasonPoints(s);
       correct[s.user_id]=(correct[s.user_id]||0)+n(s.correct_count);
       questions[s.user_id]=(questions[s.user_id]||0)+n(s.question_count);
       if(s.week_id===latest.id) latestScore[s.user_id]=s;
-      if(priorIds.has(s.week_id)) priorTotals[s.user_id]=(priorTotals[s.user_id]||0)+n(s.total_points);
+      if(priorIds.has(s.week_id)) priorTotals[s.user_id]=(priorTotals[s.user_id]||0)+seasonPoints(s);
     });
     const nm=id=>name(pmap[id]);
     const current=Object.keys(totals).sort((a,b)=>totals[b]-totals[a]||nm(a).localeCompare(nm(b)));
@@ -107,7 +107,7 @@
     const prevRank=Object.fromEntries(prev.map((id,i)=>[id,i+1]));
     const running={},history=Object.fromEntries(current.map(id=>[id,[]]));
     weeks.forEach(w=>{
-      scores.filter(s=>s.week_id===w.id).forEach(s=>running[s.user_id]=(running[s.user_id]||0)+n(s.total_points));
+      scores.filter(s=>s.week_id===w.id).forEach(s=>running[s.user_id]=(running[s.user_id]||0)+seasonPoints(s));
       const r=Object.keys(running).sort((a,b)=>running[b]-running[a]||nm(a).localeCompare(nm(b)));
       const ranks=Object.fromEntries(r.map((id,i)=>[id,i+1]));
       current.forEach(id=>history[id].push(ranks[id]||null));

@@ -37,15 +37,16 @@
 
       const latestWeek = weeks[weeks.length-1];
       const earlierWeekIds = new Set(weeks.slice(0,-1).map(w=>w.id));
-      const totals = {}, correct = {}, questions = {}, latestScores = {}, priorTotals = {}, wins = {};
+      const totals = {}, bracket = {}, correct = {}, questions = {}, latestScores = {}, priorTotals = {}, wins = {};
 
       scores.forEach(s=>{
-        totals[s.user_id] = (totals[s.user_id]||0) + n(s.total_points);
+        totals[s.user_id] = (totals[s.user_id]||0) + seasonPoints(s);
+        bracket[s.user_id] = (bracket[s.user_id]||0) + n(s.cfp_bracket_points);
         correct[s.user_id] = (correct[s.user_id]||0) + n(s.correct_count);
         questions[s.user_id] = (questions[s.user_id]||0) + n(s.question_count);
         if(n(s.placement)===1) wins[s.user_id]=(wins[s.user_id]||0)+1;
         if(s.week_id===latestWeek.id) latestScores[s.user_id]=s;
-        if(earlierWeekIds.has(s.week_id)) priorTotals[s.user_id]=(priorTotals[s.user_id]||0)+n(s.total_points);
+        if(earlierWeekIds.has(s.week_id)) priorTotals[s.user_id]=(priorTotals[s.user_id]||0)+seasonPoints(s);
       });
 
       const nameOfId = id => profileName(profiles.find(p=>p.id===id));
@@ -85,7 +86,8 @@
         h += '<div class="card season-score-row">'+
           '<div class="season-score"><strong>'+fmt(totals[id])+'</strong><small>Season pts</small></div>'+
           '<div class="season-member"><b>#'+rank+' '+window.MemberNames.marker(player)+'<span>'+esc(profileName(player))+'</span></b>'+
-          '<small>'+seasonPct.toFixed(1)+'% correct'+(last?.placement?' · Finished #'+last.placement+' in Week '+latestWeek.number:'')+'</small></div>'+
+          '<small>'+seasonPct.toFixed(1)+'% correct' + (last?.placement?' · Finished #'+last.placement+' in Week '+latestWeek.number:'')+'</small>'+
+          (bracket[id]?'<small>CFP bracket '+(bracket[id]>0?'+':'')+fmt(bracket[id])+' pts</small>':'')+'</div>'+
           '<div><small>Week '+latestWeek.number+' pts</small><b>'+weekLabel+'</b></div>'+
           '<div><small>Movement</small><b>'+movementHtml(id,rank)+'</b></div>'+
           '<div><small>Starting bonus</small><b title="Projected seed #'+seed+'">+'+bonus+'</b></div>'+
@@ -98,7 +100,7 @@
       const rankHistory = Object.fromEntries(currentIds.map(id=>[id,[]]));
       weeks.forEach(w=>{
         scores.filter(s=>s.week_id===w.id).forEach(s=>{
-          runningTotals[s.user_id]=(runningTotals[s.user_id]||0)+n(s.total_points);
+          runningTotals[s.user_id]=(runningTotals[s.user_id]||0)+seasonPoints(s);
         });
         const rankedIds = Object.keys(runningTotals).sort((a,b)=>runningTotals[b]-runningTotals[a] || nameOfId(a).localeCompare(nameOfId(b)));
         const ranks = Object.fromEntries(rankedIds.map((id,i)=>[id,i+1]));
@@ -194,7 +196,7 @@
       const correct = ps.reduce((a,s)=>a+n(s.correct_count),0);
       const q = ps.reduce((a,s)=>a+n(s.question_count),0);
       return {
-        p, points:ps.reduce((a,s)=>a+n(s.total_points),0), correct, q,
+        p, points:ps.reduce((a,s)=>a+seasonPoints(s),0), correct, q,
         wins:ps.filter(s=>n(s.placement)===1).length,
         perfect:ps.filter(s=>n(s.question_count)>0&&n(s.correct_count)===n(s.question_count)).length,
         unicorns:ps.reduce((a,s)=>a+n(s.unicorn_count),0),
@@ -243,10 +245,10 @@
     }
 
     const totalsByUser = {};
-    scores.forEach(s=>totalsByUser[s.user_id]=(totalsByUser[s.user_id]||0)+n(s.total_points));
+    scores.forEach(s=>totalsByUser[s.user_id]=(totalsByUser[s.user_id]||0)+seasonPoints(s));
     const ranked = Object.entries(totalsByUser).sort((a,b)=>b[1]-a[1]);
     const rank = ranked.findIndex(r=>r[0]===target.id)+1;
-    const points = ps.reduce((a,s)=>a+n(s.total_points),0);
+    const points = totalsByUser[target.id];
     const correct = ps.reduce((a,s)=>a+n(s.correct_count),0);
     const q = ps.reduce((a,s)=>a+n(s.question_count),0);
     const wins = ps.filter(s=>n(s.placement)===1).length;
@@ -256,7 +258,7 @@
     const longest = Math.max(0,...ps.map(s=>n(s.opening_streak)));
     const pcts = ps.map(s=>s.pick_percentage!=null?n(s.pick_percentage):pct(n(s.correct_count),n(s.question_count)));
     const bestPct = Math.max(...pcts), worstPct = Math.min(...pcts);
-    const avgPts = points/ps.length;
+    const avgPts = ps.reduce((a,s)=>a+n(s.total_points),0)/ps.length;
 
     let h = '<div class="card"><div class="eyebrow">PLAYER STATS</div><h2 style="margin-bottom:0">'+esc(profileName(target))+'</h2></div>';
     h += '<div class="grid three">' +

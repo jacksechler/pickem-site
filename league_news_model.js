@@ -45,11 +45,11 @@
       const members=rows.map(r=>({
         id:r.user_id,name:names[r.user_id],placement:Number(r.placement),
         correct:Number(r.correct_count),questions:Number(r.question_count),
-        points:Number(r.total_points)
+        points:Number(r.total_points),bracket:Number(r.cfp_bracket_points||0)
       }));
       members.forEach(m=>{
         const past=running.get(m.id)||{id:m.id,name:m.name,total:0,correct:0,wins:0};
-        running.set(m.id,{...past,total:past.total+m.points,
+        running.set(m.id,{...past,total:past.total+m.points+m.bracket,
           correct:past.correct+m.correct,wins:past.wins+(m.placement===1?1:0)});
       });
       const after=[...running.values()],rankAfter=competitionRanks(after);

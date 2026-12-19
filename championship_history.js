@@ -179,7 +179,7 @@
       return await new Promise((resolve,reject)=>{
         let settled=false;
         try{
-          worker=new Worker('championship_history_worker.js?v=2');
+          worker=new Worker('championship_history_worker.js?v=3');
         }catch(error){reject(error);return;}
         const thisWorker=worker;
         const finish=(out,error)=>{

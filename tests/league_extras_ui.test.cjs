@@ -77,8 +77,8 @@ test('site wires all four pages and loads their code after Postseason',()=>{
     assert.match(html,new RegExp('id="'+key+'" class="page hidden"'));
     assert.match(html,new RegExp('id="'+key+'Box"'));
   }
-  assert.ok(html.indexOf('league_extras_model.js?v=4')>html.indexOf('postseason.js?'));
-  assert.ok(html.indexOf('league_extras.js?')>html.indexOf('league_extras_model.js?v=4'));
+  assert.ok(html.indexOf('league_extras_model.js?v=5')>html.indexOf('postseason.js?'));
+  assert.ok(html.indexOf('league_extras.js?')>html.indexOf('league_extras_model.js?v=5'));
   assert.match(html,/league_extras\.css\?v=2/);
 });
 test('awards page renders verified current records, not fake champions',async()=>{

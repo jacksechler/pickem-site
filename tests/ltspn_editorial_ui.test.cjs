@@ -63,7 +63,7 @@ function setup({noPickData=false}={}){
 test('news page loads original LTSPN artwork and editorial module in correct order',()=>{
   const html=read('index.html');
   const main=html.indexOf('league_news_model.js?v='),feature=html.indexOf('ltspn_editorial_model.js?v='),
-    ui=html.indexOf('league_news.js?v=4');
+    ui=html.indexOf('league_news.js?v=5');
   assert.ok(main>0&&main<feature&&feature<ui);
   assert.match(html,/league_news\.css\?v=3/);
   assert.match(html,/data-page="news"[^>]*>LTSPN/);

@@ -38,7 +38,7 @@
           !verified(s.total_points)||!verified(s.correct_count)||!verified(s.question_count)||!verified(s.placement)))
         return {kind:'unavailable',reason:'One or more published weeks have incomplete score records. No historical odds were invented.'};
       for(const s of weekly){
-        totals[s.user_id].total+=Number(s.total_points);
+        totals[s.user_id].total+=Number(s.total_points)+number(s.cfp_bracket_points);
         totals[s.user_id].correct+=Number(s.correct_count);
         totals[s.user_id].wins+=Number(s.placement)===1?1:0;
         past.push({user_id:s.user_id,week_id:s.week_id,

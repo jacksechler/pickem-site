@@ -18,7 +18,7 @@
   };
   function sortedMembers(rows,names){
     return rows.map(r=>({id:r.user_id,name:names[r.user_id]||'Member',
-      placement:Number(r.placement),correct:Number(r.correct_count),total:Number(r.total_points),
+      placement:Number(r.placement),correct:Number(r.correct_count),total:Number(r.total_points),bracket:Number(r.cfp_bracket_points||0),
       questionCount:Number(r.question_count)}))
       .sort((a,b)=>a.placement-b.placement||b.correct-a.correct||a.name.localeCompare(b.name));
   }
@@ -203,7 +203,7 @@
       const members=sortedMembers(official,names);
       members.forEach(m=>{
         const old=totals.get(m.id)||{id:m.id,name:m.name,total:0};
-        totals.set(m.id,{...old,total:old.total+m.total});
+        totals.set(m.id,{...old,total:old.total+m.total+m.bracket});
       });
       const highlights=questionHighlights(questions,picks,members,week.id);
       const recap=buildRecap({week,members,highlights,previous,totals,profiles,submissions});

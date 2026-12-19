@@ -16,7 +16,7 @@
   const visibleNews=()=>viewer()&&!$('news')?.classList.contains('hidden')&&!$('app')?.classList.contains('hidden');
   const getSeason=()=>typeof week!=='undefined'?week?.season_id||null:null;
   const keyOf=d=>JSON.stringify([d.season,d.weeks.map(w=>[w.id,w.status,w.number]),
-    d.scores.map(s=>[s.week_id,s.user_id,s.placement,s.correct_count,s.total_points]),
+    d.scores.map(s=>[s.week_id,s.user_id,s.placement,s.correct_count,s.total_points,s.cfp_bracket_points]),
     d.postseason?.settings?.status,d.postseason?.history||[]]);
   function cleanCategory(v){return v==='all'||LABELS[v]?v:'all';}
   function storyTag(story){
@@ -181,7 +181,7 @@
     const [profiles,weeks,scores]=await Promise.all([
       db('profiles?select=id,display_name,username'),
       db('weeks?phase=eq.regular&status=eq.published&select=id,name,number,phase,status,season_id,published_at&order=number.asc'),
-      db('week_scores?select=week_id,user_id,placement,correct_count,question_count,total_points,weeks!inner(phase,status)&weeks.phase=eq.regular&weeks.status=eq.published')
+      db('week_scores?select=week_id,user_id,placement,correct_count,question_count,total_points,cfp_bracket_points,weeks!inner(phase,status)&weeks.phase=eq.regular&weeks.status=eq.published')
     ]);
     if(!Array.isArray(profiles)||!Array.isArray(weeks)||!Array.isArray(scores))throw Error('Published league results unavailable.');
     const season=getSeason();
@@ -212,7 +212,7 @@
   }
   function leagueSignature(raw){
     return JSON.stringify([raw.dnp,raw.season,raw.weeks.map(w=>[w.id,w.number,w.status]),
-      raw.scores.map(s=>[s.week_id,s.user_id,s.placement,s.correct_count,s.total_points])
+      raw.scores.map(s=>[s.week_id,s.user_id,s.placement,s.correct_count,s.total_points,s.cfp_bracket_points])
         .sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))),
       raw.postseason?.history||[],
       (raw.questions||[]).map(q=>[q.id,q.result]),
@@ -241,7 +241,7 @@
     activeWorker?.terminate?.();activeWorker=null;
     const requestId='news:'+signature.length+':'+Date.now();
     try{
-      const w=new Worker('championship_history_worker.js?v=1');
+      const w=new Worker('championship_history_worker.js?v=3');
       activeWorker=w;activeOddsKey=signature;
       w.onmessage=event=>{
         if(event.data?.requestId!==requestId)return;

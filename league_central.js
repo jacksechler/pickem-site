@@ -32,7 +32,7 @@
   async function getData(){
     const [weekRows,scoreRows,people]=await Promise.all([
       db('weeks?select=id,name,number,phase,status,season_id&phase=eq.regular&status=eq.published&order=number.asc'),
-      db('week_scores?select=week_id,user_id,total_points,correct_count,question_count,placement,weeks!inner(phase,status)&weeks.phase=eq.regular&weeks.status=eq.published'),
+      db('week_scores?select=week_id,user_id,total_points,cfp_bracket_points,correct_count,question_count,placement,weeks!inner(phase,status)&weeks.phase=eq.regular&weeks.status=eq.published'),
       db('profiles?select=id,display_name,username')
     ]);
     const currentSeason=typeof week!=='undefined'?week?.season_id:null;
@@ -46,7 +46,7 @@
     const correct=Object.fromEntries(people.map(p=>[p.id,0]));
     const wins=Object.fromEntries(people.map(p=>[p.id,0]));
     scores.forEach(s=>{
-      totals[s.user_id]=(totals[s.user_id]||0)+Number(s.total_points||0);
+      totals[s.user_id]=(totals[s.user_id]||0)+seasonPoints(s);
       correct[s.user_id]=(correct[s.user_id]||0)+Number(s.correct_count||0);
       if(Number(s.placement)===1)wins[s.user_id]=(wins[s.user_id]||0)+1;
     });
@@ -57,7 +57,7 @@
     const remainingWeeks=Math.max(0,regularWeekCount-scoredWeeks.length);
     const forecast=window.ChampionshipOddsModel?.estimateRegular({
       players:rank,history:scores,remainingWeeks,samples:3000,
-      seedKey:JSON.stringify([week?.season_id||'2026',scores.map(x=>[x.week_id,x.user_id,x.total_points]),remainingWeeks])
+      seedKey:JSON.stringify([week?.season_id||'2026',scores.map(x=>[x.week_id,x.user_id,x.total_points,x.cfp_bracket_points]),remainingWeeks])
     })||{kind:'unavailable',reason:'Championship forecast is loading.'};
     let playoffForecast=null;
     if(window.Postseason?.load&&window.PlayoffAdvancement?.getChampionship){
@@ -116,7 +116,7 @@
     const winners=latest.filter(s=>Number(s.placement)===1).map(s=>d.names[s.user_id]||'Member');
     const myLast=latest.find(s=>s.user_id===session.user.id);
     const myWeeklyRank=myLast?Number(myLast.placement):null;
-    const oldTotals=Object.fromEntries(d.rank.map(p=>[p.id,p.total-Number(d.byWeek.get(last.id)?.find(s=>s.user_id===p.id)?.total_points||0)]));
+    const oldTotals=Object.fromEntries(d.rank.map(p=>[p.id,p.total-seasonPoints(d.byWeek.get(last.id)?.find(s=>s.user_id===p.id))]));
     const oldRank=d.rank.slice().sort((a,b)=>oldTotals[b.id]-oldTotals[a.id]||a.name.localeCompare(b.name));
     const movements=d.rank.map((p,i)=>({name:p.name,delta:oldRank.findIndex(x=>x.id===p.id)-i})).sort((a,b)=>b.delta-a.delta);
     const f=d.forecast;

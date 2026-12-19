@@ -25,7 +25,7 @@
       svg+='<circle cx="'+x(selected+1)+'" cy="'+y(player.values[selected+1])+'" r="4" fill="'+player.color+'"><title>'+escape(player.name)+' · '+escape(weeks[selected].name)+': '+format(player.values[selected+1])+' points</title></circle>';
     });
     svg+='</svg>';
-    host.innerHTML='<div class="eyebrow">THE SEASON RACE</div><h2>Season points tracker</h2><p class="muted">Each week adds to the running total, including bonuses and penalties. Published regular-season weeks only.</p><div style="display:flex;flex-wrap:wrap;gap:8px;margin:16px 0">'+series.map(p=>'<button type="button" class="season-points-player" data-player="'+escape(p.id)+'" aria-pressed="'+!hidden.has(p.id)+'" style="'+window.MemberNames.teamStyle(p)+'">'+escape(p.name)+'</button>').join('')+'</div>'+svg+'<label>View totals through<select id="seasonPointsWeek">'+weeks.map((w,i)=>'<option value="'+i+'" '+(selected===i?'selected':'')+'>'+escape(w.name)+'</option>').join('')+'</select></label><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:14px">'+visible.slice().sort((a,b)=>b.values[selected+1]-a.values[selected+1]).map(p=>'<div class="season-points-total" style="'+window.MemberNames.teamStyle(p)+'"><strong>'+escape(p.name)+'</strong><div>'+format(p.values[selected+1])+' total points <span class="muted">('+(p.gains[selected]>=0?'+':'')+format(p.gains[selected])+' this week)</span></div></div>').join('')+'</div>';
+    host.innerHTML='<div class="eyebrow">THE SEASON RACE</div><h2>Season points tracker</h2><p class="muted">Each week adds to the running total, including bonuses and penalties. Published regular-season weeks only.</p><div style="display:flex;flex-wrap:wrap;gap:8px;margin:16px 0">'+series.map(p=>'<button type="button" class="season-points-player" data-player="'+escape(p.id)+'" aria-pressed="'+!hidden.has(p.id)+'" style="'+window.MemberNames.teamStyle(p)+'">'+escape(p.name)+'</button>').join('')+'</div>'+svg+'<label>View totals through<select id="seasonPointsWeek">'+weeks.map((w,i)=>'<option value="'+i+'" '+(selected===i?'selected':'')+'>'+escape(w.name)+'</option>').join('')+'</select></label><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:14px">'+visible.slice().sort((a,b)=>b.values[selected+1]-a.values[selected+1]).map(p=>'<div class="season-points-total" style="'+window.MemberNames.teamStyle(p)+'"><strong>'+escape(p.name)+'</strong><div>'+format(p.values[selected+1])+' total points <span class="muted">('+(p.gains[selected]>=0?'+':'')+format(p.gains[selected])+' this week'+(p.bracket[selected]?' · CFP bracket '+(p.bracket[selected]>0?'+':'')+format(p.bracket[selected]):'')+')</span></div></div>').join('')+'</div>';
     host.querySelector('#seasonPointsWeek').onchange=event=>{selected=Number(event.target.value);draw();};
     host.querySelectorAll('[data-player]').forEach(button=>button.onclick=()=>{const id=button.dataset.player;if(hidden.has(id))hidden.delete(id);else hidden.add(id);draw();});
   }
@@ -35,7 +35,7 @@
     try{
       const [published,scores,profiles]=await Promise.all([
         db('weeks?phase=eq.regular&status=eq.published&select=id,name,number,season_id&order=number.asc'),
-        db('week_scores?select=week_id,user_id,total_points,weeks!inner(phase,status)&weeks.phase=eq.regular&weeks.status=eq.published'),
+        db('week_scores?select=week_id,user_id,total_points,cfp_bracket_points,weeks!inner(phase,status)&weeks.phase=eq.regular&weeks.status=eq.published'),
         db('profiles?select=id,display_name,username')
       ]);
       if(token!==request)return;
@@ -46,8 +46,10 @@
       const users=new Set(relevant.map(s=>s.user_id));
       series=profiles.filter(p=>users.has(p.id)).map(p=>{
         let total=0;
-        const gains=weeks.map(w=>Number(relevant.find(s=>s.user_id===p.id&&s.week_id===w.id)?.total_points||0));
-        return {id:p.id,name:window.MemberNames?.full(p)||p.display_name||p.username,color:window.MemberNames.color(p),gains,values:[0,...gains.map(gain=>total+=gain)]};
+        const rows=weeks.map(w=>relevant.find(s=>s.user_id===p.id&&s.week_id===w.id));
+        const gains=rows.map(s=>Number(s?.total_points||0));
+        const bracket=rows.map(s=>Number(s?.cfp_bracket_points||0));
+        return {id:p.id,name:window.MemberNames?.full(p)||p.display_name||p.username,color:window.MemberNames.color(p),gains,bracket,values:[0,...gains.map((gain,i)=>total+=gain+bracket[i])]};
       });
       selected=Math.max(0,weeks.length-1);draw();
     }catch(e){if(token===request)host.innerHTML='<h2>Season points tracker</h2><p>Could not load the graph.</p><button type="button" id="retrySeasonGraph">Retry</button>';host.querySelector('#retrySeasonGraph')?.addEventListener('click',load);}

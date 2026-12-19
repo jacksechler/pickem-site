@@ -30,7 +30,7 @@
     const weekMap = Object.fromEntries(published.map(w=>[w.id,w]));
     const totals = {}, correct = {}, qcount = {};
     scores.forEach(s=>{
-      totals[s.user_id]=(totals[s.user_id]||0)+n(s.total_points);
+      totals[s.user_id]=(totals[s.user_id]||0)+seasonPoints(s);
       correct[s.user_id]=(correct[s.user_id]||0)+n(s.correct_count);
       qcount[s.user_id]=(qcount[s.user_id]||0)+n(s.question_count);
     });
@@ -44,7 +44,7 @@
     const movementByWeek = {};
     let priorRanks = {};
     published.forEach(w=>{
-      scores.filter(s=>s.week_id===w.id).forEach(s=>running[s.user_id]=(running[s.user_id]||0)+n(s.total_points));
+      scores.filter(s=>s.week_id===w.id).forEach(s=>running[s.user_id]=(running[s.user_id]||0)+seasonPoints(s));
       const ids = Object.keys(running).sort((a,b)=>running[b]-running[a] || (names[a]||'').localeCompare(names[b]||''));
       const ranks = Object.fromEntries(ids.map((id,i)=>[id,i+1]));
       movementByWeek[w.id]={};
@@ -67,7 +67,7 @@
     const biggestClimb=Math.max(0,...ctx.published.map(w=>n(ctx.movementByWeek[w.id]?.[id])));
     const weeksAt1=(ctx.rankHistory[id]||[]).filter(r=>r===1).length;
     return {
-      points:ps.reduce((a,s)=>a+n(s.total_points),0),
+      points:ps.reduce((a,s)=>a+seasonPoints(s),0),
       q,c,pct:q?c/q*100:0,
       wins:ps.filter(s=>n(s.placement)===1).length,
       podiums:ps.filter(s=>n(s.placement)>0&&n(s.placement)<=3).length,

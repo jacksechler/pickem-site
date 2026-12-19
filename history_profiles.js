@@ -191,7 +191,7 @@
   };
 
   function seasonRank(scores,userId){
-    const totals={}; scores.forEach(s=>totals[s.user_id]=(totals[s.user_id]||0)+num(s.total_points));
+    const totals={}; scores.forEach(s=>totals[s.user_id]=(totals[s.user_id]||0)+seasonPoints(s));
     const ids=Object.keys(totals).sort((a,b)=>totals[b]-totals[a]); return {rank:ids.indexOf(userId)+1,total:totals[userId]||0};
   }
 

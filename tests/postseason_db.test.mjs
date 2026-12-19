@@ -27,6 +27,7 @@ await db.exec(await fs.readFile(new URL('../supabase/migrations/20261005080900_r
 await db.exec(await fs.readFile(new URL('../supabase/migrations/20261005081500_finalize_week_blueprint_and_freeze_playoffs.sql',import.meta.url),'utf8'));
 await db.exec(await fs.readFile(new URL('../supabase/migrations/20261005083000_restore_postseason_action_execution.sql',import.meta.url),'utf8'));
 await db.exec(await fs.readFile(new URL('../supabase/migrations/20261109153527_championship_fresh_start.sql',import.meta.url),'utf8'));
+await db.exec(await fs.readFile(new URL('../supabase/migrations/20261219042744_cfp_bracket_season_points.sql',import.meta.url),'utf8'));
 await db.exec('grant usage on schema public to authenticated');
 await db.exec('grant execute on all functions in schema public to authenticated');
 await db.exec('grant execute on function public.postseason_action(text,jsonb) to authenticated');
@@ -119,6 +120,16 @@ test('postseason acceptance cases in isolated PostgreSQL',async t=>{
   for(let i=0;i<8;i++) await q('insert into week_scores(week_id,user_id,placement,correct_count,question_count,pick_percentage,placement_points,total_points) values($1,$2,$3,5,10,50,0,$4)',[wid,players[i],i+1,[104,100,96,94,91,88,85,81][i]/20]);
  }
  await q("update season_calendar set setup_date=current_date-2,starts_on=current_date,ends_on=current_date+10,suggested_lock_at=now()+interval '1 day',lock_confirmed=true where season_id=$1 and phase='playoff'",[sid]);
+ await t.test('one bracket result affects only one season total and the seed preview without changing weekly results',async()=>{
+  const {id}= (await q("select id from weeks where number=20 and season_id=$1",[sid]))[0];
+  const before=await q("select to_jsonb(s)-'cfp_bracket_points' as score from week_scores s order by week_id,user_id");
+  const adjust=points=>q("update week_scores set cfp_bracket_points=$3 where week_id=$1 and user_id=$2",[id,players[0],points]);
+  await adjust(-2);
+  const preview=await action('preview_start');
+  assert.deepEqual(preview.rows.map(r=>Number(r.points)),[102,100,96,94,91,88,85,81]);
+  assert.deepEqual(await q("select to_jsonb(s)-'cfp_bracket_points' as score from week_scores s order by week_id,user_id"),before);
+  await adjust(0);
+ });
  let wildcard;
  await t.test('start snapshots exactly eight fixed seeds and points and is idempotent',async()=>{
   await q("update weeks set number=99 where season_id=$1 and number=20",[sid]);
