@@ -381,3 +381,23 @@
   .clean-ui .ps-board .ps-cut td { display: block; white-space: normal; }
   .clean-ui .ps-board .ps-below-cut { background: #391820; }
 }
+
+/* Keep the season rules below the last standing, outside refreshed score cards. */
+#standingsBox:has(.clean-panel[data-tab="table"][hidden]) + #seasonTieRules { display: none; }
+#seasonTieRules { margin-top: 20px; }
+#seasonTieRules h2 { margin: 0 0 4px; }
+#seasonTieRules p { margin: 0; font-size: .875rem; line-height: 1.5; }
+#seasonTieRules #seasonTieNotes:not([hidden]) {
+  margin-top: 14px;
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  padding: 10px 14px;
+  white-space: pre-line;
+  font-variant-numeric: tabular-nums;
+}
+#seasonTieRules ol { margin: 14px 0 0; padding: 0; list-style: decimal inside; }
+#seasonTieRules li { padding: 12px 0; border-top: 1px solid var(--line); line-height: 1.45; }
+#seasonTieRules li:last-child { padding-bottom: 0; }
+#seasonTieRules li::marker { color: var(--accent); font-weight: 800; }
+#seasonTieRules strong { padding-left: 6px; font-size: .95rem; }
+#seasonTieRules li span { display: block; margin: 3px 0 0 1.55rem; color: var(--muted); font-size: .855rem; }

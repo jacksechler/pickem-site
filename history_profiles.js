@@ -190,11 +190,6 @@
     }catch(e){ console.error(e); box.innerHTML='<div class="notice">Could not load week history.</div>'; }
   };
 
-  function seasonRank(scores,userId){
-    const totals={}; scores.forEach(s=>totals[s.user_id]=(totals[s.user_id]||0)+seasonPoints(s));
-    const ids=Object.keys(totals).sort((a,b)=>totals[b]-totals[a]); return {rank:ids.indexOf(userId)+1,total:totals[userId]||0};
-  }
-
   window.openPlayerProfile=function(id){
     const active=[...document.querySelectorAll('.page')].find(x=>!x.classList.contains('hidden'))?.id;
     if(active && active!=='player') playerReturnPage=active;
@@ -207,17 +202,19 @@
     try{
       const [profiles,weeks,scores]=await Promise.all([
         allProfiles(),
-        db('weeks?phase=eq.regular&status=eq.published&select=id,number,name,published_at&order=number.asc'),
+        db('weeks?phase=eq.regular&status=eq.published&select=id,number,name,published_at,season_id,tiebreaker_result&order=number.asc'),
         db('week_scores?select=*,weeks!inner(phase)&weeks.phase=eq.regular')
       ]);
       const p=profiles.find(x=>x.id===id); if(!p){ box.innerHTML='<div class="notice">Player not found.</div>'; return; }
-      const pubIds=new Set(weeks.map(w=>w.id)); const allScores=scores.filter(s=>pubIds.has(s.week_id)); const ps=allScores.filter(s=>s.user_id===id);
-      const sr=seasonRank(allScores,id); const correct=ps.reduce((a,s)=>a+num(s.correct_count),0), q=ps.reduce((a,s)=>a+num(s.question_count),0);
+      const table=window.SeasonStandings.build(weeks,scores,week?.season_id);
+      const ps=table.scores.filter(s=>s.user_id===id);
+      const sr=table.current.find(p=>p.id===id)||{rank:null,total:0};
+      const correct=ps.reduce((a,s)=>a+num(s.correct_count),0), q=ps.reduce((a,s)=>a+num(s.question_count),0);
       const wins=ps.filter(s=>num(s.placement)===1).length, perfect=ps.filter(s=>num(s.question_count)>0&&num(s.correct_count)===num(s.question_count)).length;
       const unicorns=ps.reduce((a,s)=>a+num(s.unicorn_count),0), upsets=ps.reduce((a,s)=>a+num(s.upset_count),0), streak=Math.max(0,...ps.map(s=>num(s.opening_streak)));
       const pct=q?correct/q*100:0;
       let h='<div class="hero"><div><div class="eyebrow">PLAYER PROFILE</div><h1>'+esc(prettyName(p))+'</h1><div class="muted">League member · Season profile</div></div><button class="btn secondary" onclick="returnFromPlayerProfile()">← Back</button></div>';
-      h+='<div class="grid three"><div class="card"><div class="muted">Season Rank</div><div class="big">'+(sr.rank?'#'+sr.rank:'—')+'</div></div><div class="card"><div class="muted">Season Points</div><div class="big">'+fmt(sr.total)+'</div></div><div class="card"><div class="muted">Pick %</div><div class="big">'+pct.toFixed(1)+'%</div></div><div class="card"><div class="muted">Correct Picks</div><div class="big">'+correct+'/'+q+'</div></div><div class="card"><div class="muted">Weekly Wins</div><div class="big">'+wins+'</div></div><div class="card"><div class="muted">Perfect Weeks</div><div class="big">'+perfect+'</div></div><div class="card"><div class="muted">Unicorns</div><div class="big">'+unicorns+'</div></div><div class="card"><div class="muted">Upsets</div><div class="big">'+upsets+'</div></div><div class="card"><div class="muted">Longest Post-Perfect Streak</div><div class="big">'+streak+'</div></div></div>';
+      h+='<div class="grid three"><div class="card"><div class="muted">Season Rank</div><div class="big">'+(sr.rank?(sr.shared?'T':'#')+sr.rank:'—')+'</div></div><div class="card"><div class="muted">Season Points</div><div class="big">'+fmt(sr.total)+'</div></div><div class="card"><div class="muted">Pick %</div><div class="big">'+pct.toFixed(1)+'%</div></div><div class="card"><div class="muted">Correct Picks</div><div class="big">'+correct+'/'+q+'</div></div><div class="card"><div class="muted">Weekly Wins</div><div class="big">'+wins+'</div></div><div class="card"><div class="muted">Perfect Weeks</div><div class="big">'+perfect+'</div></div><div class="card"><div class="muted">Unicorns</div><div class="big">'+unicorns+'</div></div><div class="card"><div class="muted">Upsets</div><div class="big">'+upsets+'</div></div><div class="card"><div class="muted">Longest Post-Perfect Streak</div><div class="big">'+streak+'</div></div></div>';
       h+='<div class="card tablewrap"><div class="eyebrow">WEEK-BY-WEEK</div><h2 style="margin:4px 0 12px">Season Log</h2><table class="table"><thead><tr><th>Week</th><th>Finish</th><th>Correct</th><th>Pick %</th><th>Bonuses</th><th>Points</th><th></th></tr></thead><tbody>'+weeks.map(w=>{
         const s=ps.find(x=>x.week_id===w.id); if(!s) return '';
         const pc=s.pick_percentage!=null?num(s.pick_percentage):(num(s.question_count)?num(s.correct_count)/num(s.question_count)*100:0);

@@ -53,7 +53,7 @@ test('history scripts and stylesheet load after the shared championship model',(
   const ui=html.indexOf('championship_history.js?');
   assert.ok(model>0&&historyModel>model&&ui>historyModel);
   assert.match(html,/championship_history\.css\?v=2/);
-  const standings = html.indexOf('stats_v2.js?v=14');
+  const standings = html.indexOf('stats_v2.js?v=15');
   const playoffs = html.indexOf('playoff_race_model.js?v=3');
   assert.ok(playoffs > 0 && standings > playoffs, 'Standings need the seed bonus rules on first render');
 });

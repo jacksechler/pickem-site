@@ -12,12 +12,34 @@
       db('weeks?phase=eq.regular&status=eq.published&select=id,number,name,published_at,status,season_id,tiebreaker_result&order=number.asc'),
       db('week_scores?select=*,weeks!inner(phase)&weeks.phase=eq.regular')
     ]);
-    const publishedIds = new Set(weeks.map(w => w.id));
-    return {
-      profiles,
-      weeks,
-      scores: scores.filter(s => publishedIds.has(s.week_id))
-    };
+    const table=window.SeasonStandings.build(weeks,scores,typeof week==='undefined'?null:week?.season_id);
+    return {profiles,...table};
+  }
+
+  function explainTies(order,nameOfId) {
+    const host=typeof document!=='undefined' && document.getElementById('seasonTieNotes');
+    if(!host)return;
+    const lines=[];
+    for(let i=1;i<order.length;i++){
+      const a=order[i-1], b=order[i];
+      if(a.total!==b.total)continue;
+      const pair=fmt(a.total)+' points · '+nameOfId(a.id);
+      if(a.rank===b.rank){
+        lines.push(pair+' and '+nameOfId(b.id)+' share #'+a.rank+' after all five rules.');
+        continue;
+      }
+      let reason;
+      if(a.correct!==b.correct)reason='correct picks ('+a.correct+' to '+b.correct+')';
+      else if(a.wins!==b.wins)reason='weekly wins ('+a.wins+' to '+b.wins+')';
+      else if(a.headToHead!==b.headToHead)reason='head-to-head record ('+a.ahead+'–'+a.behind+'–'+a.draws+' vs. '+b.ahead+'–'+b.behind+'–'+b.draws+')';
+      else {
+        const delta=p=>p.averageDelta==null?'no valid guesses':Number(p.averageDelta.toFixed(4));
+        reason='lower average Δ ('+delta(a)+' vs. '+delta(b)+')';
+      }
+      lines.push(pair+' ranks ahead of '+nameOfId(b.id)+' on '+reason+'.');
+    }
+    host.textContent=lines.join(String.fromCharCode(10));
+    host.hidden=!lines.length;
   }
 
   function profileName(p){ return window.MemberNames?.full(p)||p?.display_name||p?.username||'Player'; }
@@ -26,9 +48,10 @@
     if(!session) return;
     const box = el('standingsBox');
     if(!box) return;
+    explainTies([]);
     box.innerHTML = '<div class="muted">Loading standings…</div>';
     try{
-      const {profiles,weeks,scores} = await loadPublishedData();
+      const {profiles,weeks,scores,current,previousRank,history:rankHistory} = await loadPublishedData();
       if(!weeks.length || !scores.length){
         box.innerHTML = '<h2>No published scores yet</h2><p class="muted">Season standings appear after the first week is scored and published.</p>';
         window.ChampionshipHistory?.render({profiles,weeks,scores},box);
@@ -36,33 +59,9 @@
       }
 
       const latestWeek = weeks[weeks.length-1];
-      const earlierWeekIds = new Set(weeks.slice(0,-1).map(w=>w.id));
-      const totals = {}, bracket = {}, correct = {}, questions = {}, latestScores = {}, priorTotals = {}, wins = {};
-
-      scores.forEach(s=>{
-        totals[s.user_id] = (totals[s.user_id]||0) + seasonPoints(s);
-        bracket[s.user_id] = (bracket[s.user_id]||0) + n(s.cfp_bracket_points);
-        correct[s.user_id] = (correct[s.user_id]||0) + n(s.correct_count);
-        questions[s.user_id] = (questions[s.user_id]||0) + n(s.question_count);
-        if(n(s.placement)===1) wins[s.user_id]=(wins[s.user_id]||0)+1;
-        if(s.week_id===latestWeek.id) latestScores[s.user_id]=s;
-        if(earlierWeekIds.has(s.week_id)) priorTotals[s.user_id]=(priorTotals[s.user_id]||0)+seasonPoints(s);
-      });
-
       const nameOfId = id => profileName(profiles.find(p=>p.id===id));
-      const currentIds = Object.keys(totals).sort((a,b)=>totals[b]-totals[a] || nameOfId(a).localeCompare(nameOfId(b)));
-      const previousIds = Object.keys(priorTotals).sort((a,b)=>priorTotals[b]-priorTotals[a] || nameOfId(a).localeCompare(nameOfId(b)));
-      const previousRank = Object.fromEntries(previousIds.map((id,i)=>[id,i+1]));
-
-      // Match the postseason seed preview, including its tiebreakers. The regular
-      // leaderboard itself keeps its published total and existing ranking.
-      const distance = id => {
-        const guess=latestScores[id]?.tiebreaker_answer;
-        if(guess==null || latestWeek.tiebreaker_result==null)return Infinity;
-        return Math.abs(Number(guess)-Number(latestWeek.tiebreaker_result));
-      };
-      const seeds=currentIds.slice().sort((a,b)=>totals[b]-totals[a] || correct[b]-correct[a] ||
-        n(wins[b])-n(wins[a]) || distance(a)-distance(b) || a.localeCompare(b));
+      const currentIds = current.map(p=>p.id);
+      explainTies(current,nameOfId);
       const movementHtml = (id,currentRank) => {
         if(weeks.length<2 || !previousRank[id]) return '<span class="muted">—</span>';
         const move = previousRank[id]-currentRank;
@@ -74,38 +73,25 @@
       let h = '<div class="notice"><b>Season standings</b><div class="muted">Through '+
         esc(latestWeek.name||('Week '+latestWeek.number))+'. Starting bonuses are projected from the current playoff seeds.</div></div>';
       h += '<div class="season-score-list">';
-      currentIds.forEach((id,i)=>{
-        const player = profiles.find(p=>p.id===id);
-        const rank = i+1;
-        const last = latestScores[id];
-        const seasonPct = questions[id] ? correct[id]/questions[id]*100 : 0;
-        const weekPoints = last?.total_points;
+      current.forEach(row=>{
+        const {id,rank,last,bracket,correct,questions}=row;
+        const player=profiles.find(p=>p.id===id);
+        const seasonPct=questions ? correct/questions*100 : 0;
+        const weekPoints=last?.total_points;
         const weekLabel = weekPoints==null?'—':(Number(weekPoints)>0?'+':'')+fmt(weekPoints);
-        const seed = seeds.indexOf(id)+1;
+        const seed = rank;
         const bonus = window.PlayoffRaceModel.seedBonus(seed);
         h += '<div class="card season-score-row">'+
-          '<div class="season-score"><strong>'+fmt(totals[id])+'</strong><small>Season pts</small></div>'+
-          '<div class="season-member"><b>#'+rank+' '+window.MemberNames.marker(player)+'<span>'+esc(profileName(player))+'</span></b>'+
+          '<div class="season-score"><strong>'+fmt(row.total)+'</strong><small>Season pts</small></div>'+
+          '<div class="season-member"><b>'+(row.shared?'T':'#')+rank+' '+window.MemberNames.marker(player)+'<span>'+esc(profileName(player))+'</span></b>'+
           '<small>'+seasonPct.toFixed(1)+'% correct' + (last?.placement?' · Finished #'+last.placement+' in Week '+latestWeek.number:'')+'</small>'+
-          (bracket[id]?'<small>CFP bracket '+(bracket[id]>0?'+':'')+fmt(bracket[id])+' pts</small>':'')+'</div>'+
+          (bracket?'<small>CFP bracket '+(bracket>0?'+':'')+fmt(bracket)+' pts</small>':'')+'</div>'+
           '<div><small>Week '+latestWeek.number+' pts</small><b>'+weekLabel+'</b></div>'+
           '<div><small>Movement</small><b>'+movementHtml(id,rank)+'</b></div>'+
-          '<div><small>Starting bonus</small><b title="Projected seed #'+seed+'">+'+bonus+'</b></div>'+
+          '<div><small>Starting bonus</small>'+(row.shared?'<b>Pending</b>':'<b title="Projected seed #'+seed+'">+'+bonus+'</b>')+'</div>'+
           '</div>';
       });
       h += '</div>';
-
-      // Build cumulative rank history after each published week.
-      const runningTotals = {};
-      const rankHistory = Object.fromEntries(currentIds.map(id=>[id,[]]));
-      weeks.forEach(w=>{
-        scores.filter(s=>s.week_id===w.id).forEach(s=>{
-          runningTotals[s.user_id]=(runningTotals[s.user_id]||0)+seasonPoints(s);
-        });
-        const rankedIds = Object.keys(runningTotals).sort((a,b)=>runningTotals[b]-runningTotals[a] || nameOfId(a).localeCompare(nameOfId(b)));
-        const ranks = Object.fromEntries(rankedIds.map((id,i)=>[id,i+1]));
-        currentIds.forEach(id=>rankHistory[id].push(ranks[id]||null));
-      });
 
       const colorOf=Object.fromEntries(profiles.map(p=>[p.id,window.MemberNames.color(p)]));
       const W=760,H=390,L=44,R=22,T=24,B=58;
@@ -178,7 +164,7 @@
       '</select></div>';
   }
 
-  function leagueStatsHtml(profiles,weeks,scores){
+  function leagueStatsHtml(profiles,weeks,scores,rank){
     const totalCorrect = scores.reduce((a,s)=>a+n(s.correct_count),0);
     const totalQuestions = scores.reduce((a,s)=>a+n(s.question_count),0);
     const totalPoints = scores.reduce((a,s)=>a+n(s.total_points),0);
@@ -202,7 +188,7 @@
         unicorns:ps.reduce((a,s)=>a+n(s.unicorn_count),0),
         upsets:ps.reduce((a,s)=>a+n(s.upset_count),0)
       };
-    }).filter(r=>r.q>0).sort((a,b)=>b.points-a.points);
+    }).filter(r=>r.q>0).sort((a,b)=>rank[a.p.id]-rank[b.p.id]);
 
     let h = '<div class="grid three">' +
       '<div class="card"><div class="muted">League Pick Rate</div><div class="big">'+pct(totalCorrect,totalQuestions).toFixed(1)+'%</div></div>' +
@@ -236,7 +222,7 @@
     return h;
   }
 
-  function playerStatsHtml(target,profiles,weeks,scores){
+  function playerStatsHtml(target,profiles,weeks,scores,rank){
     const ps = scores.filter(s=>s.user_id===target.id);
     const names = Object.fromEntries(profiles.map(p=>[p.id,profileName(p)]));
     const weekMap = Object.fromEntries(weeks.map(w=>[w.id,w]));
@@ -244,11 +230,7 @@
       return '<div class="card"><h2>'+esc(profileName(target))+'</h2><p class="muted">No published stats yet.</p></div>';
     }
 
-    const totalsByUser = {};
-    scores.forEach(s=>totalsByUser[s.user_id]=(totalsByUser[s.user_id]||0)+seasonPoints(s));
-    const ranked = Object.entries(totalsByUser).sort((a,b)=>b[1]-a[1]);
-    const rank = ranked.findIndex(r=>r[0]===target.id)+1;
-    const points = totalsByUser[target.id];
+    const points = ps.reduce((sum,s)=>sum+seasonPoints(s),0);
     const correct = ps.reduce((a,s)=>a+n(s.correct_count),0);
     const q = ps.reduce((a,s)=>a+n(s.question_count),0);
     const wins = ps.filter(s=>n(s.placement)===1).length;
@@ -292,17 +274,17 @@
     if(!box) return;
     box.innerHTML = '<div class="muted">Loading stats…</div>';
     try{
-      const {profiles,weeks,scores} = await loadPublishedData();
+      const {profiles,weeks,scores,rank} = await loadPublishedData();
       if(statsView!=='league' && !profiles.some(p=>p.id===statsView)) statsView='league';
       let h = selectorHtml(profiles);
       if(!weeks.length || !scores.length){
         box.innerHTML = h + '<div class="card"><h2>No published stats yet</h2><p class="muted">Stats appear after the first week is scored and published.</p></div>';
         return;
       }
-      if(statsView==='league') h += leagueStatsHtml(profiles,weeks,scores);
+      if(statsView==='league') h += leagueStatsHtml(profiles,weeks,scores,rank);
       else {
         const target=profiles.find(p=>p.id===statsView);
-        h += playerStatsHtml(target,profiles,weeks,scores);
+        h += playerStatsHtml(target,profiles,weeks,scores,rank[target.id]);
       }
       box.innerHTML = h;
     }catch(e){

@@ -221,7 +221,20 @@
   }
   function startPreviewHtml(p) {
     const ready=p.date_ready&&p.published_weeks===p.required_weeks&&p.rows.length===8;
-    return '<h3>Starting standings preview</h3><p class="ps-note">'+p.published_weeks+' / '+p.required_weeks+' regular-season weeks published. Final season points determine the seeds; the playoff bonus is awarded once when you confirm.</p><div class="tablewrap"><table class="table ps-table"><thead><tr><th>Seed</th><th>Member</th><th>Reg. pts</th><th>Playoff start</th></tr></thead><tbody>'+p.rows.map(r=>'<tr><td>#'+r.seed+'</td><td>'+window.MemberNames.marker(r)+esc(r.display_name)+'</td><td>'+fmt(r.points)+'</td><td><b>+'+fmt(seedBonus(r.seed))+'</b></td></tr>').join('')+'</tbody></table></div><p class="ps-note">Seed ties: correct picks, weekly wins, final regular-season tiebreaker distance, then stable account ID. Playoff dates and locks are fixed by the season plan. Available from '+stamp(p.start_not_before)+'.</p>'+button('Lock Regular Season & Start Playoffs','start',ready?'':'disabled',false);
+    const hasTie=p.rows.some(r=>r.tie_count>1);
+    const choices=r=>'<select aria-label="Playoff seed for '+attr(r.display_name)+'" data-tied-player="'+attr(r.user_id)+'">'+
+      '<option value="">Select seed</option>'+Array.from({length:r.tie_count},(_,i)=>{
+        const seed=Number(r.seed)+i;
+        return '<option value="'+seed+'">#'+seed+' (+'+fmt(seedBonus(seed))+')</option>';
+      }).join('')+'</select>';
+    return '<h3>Starting standings preview</h3><p class="ps-note">'+p.published_weeks+' / '+p.required_weeks+
+      ' regular-season weeks published. Seed order uses season points, correct picks, weekly wins, head-to-head and lowest average tiebreaker Δ.</p>'+
+      (hasTie?'<p class="notice">Players still tied after all five rules share a rank. Choose their playoff seeds within the tied group when you lock the season.</p>':'')+
+      '<div class="tablewrap"><table class="table ps-table"><thead><tr><th>Seed</th><th>Member</th><th>Reg. pts</th><th>Playoff start</th></tr></thead><tbody>'+
+      p.rows.map(r=>'<tr><td>'+(r.tie_count>1?'T':'#')+r.seed+'</td><td>'+window.MemberNames.marker(r)+esc(r.display_name)+
+        '</td><td>'+fmt(r.points)+'</td><td>'+(r.tie_count>1?choices(r):'<b>+'+fmt(seedBonus(r.seed))+'</b>')+'</td></tr>').join('')+
+      '</tbody></table></div><p class="ps-note">Bonuses apply once. Playoff dates and locks are fixed by the season plan. Available from '+stamp(p.start_not_before)+'.</p>'+
+      button('Lock Regular Season & Start Playoffs','start',ready?'':'disabled',false);
   }
   async function beginCorrection(wid) {
     const data=await load(currentSeason(),wid,true),qs=await db('questions?week_id=eq.'+wid+'&select=*&order=position.asc');
@@ -254,8 +267,17 @@
     if(action==='refresh'){await renderPage();return;}
     if(action==='preview-start'){preview=await act('preview_start');$('postseasonStartPreview').innerHTML=startPreviewHtml(preview);return;}
     if(action==='start'){
-      if(!preview)return;if(!confirm('Freeze the final regular-season standings and award the 10/8/7/5/4/3/2/0 starting bonuses, then open Playoff Week 1?'))return;
-      await act('start',{revision:preview.revision});preview=null;await refreshAfterAction();return;
+      if(!preview)return;
+      const tied_seeds={};
+      for(const choice of $('postseasonStartPreview').querySelectorAll('[data-tied-player]')){
+        if(!choice.value || Object.values(tied_seeds).includes(Number(choice.value))){
+          choice.focus();
+          throw new Error('Choose a different seed for each tied player.');
+        }
+        tied_seeds[choice.dataset.tiedPlayer]=Number(choice.value);
+      }
+      if(!confirm('Freeze the final regular-season standings and award the 10/8/7/5/4/3/2/0 starting bonuses, then open Playoff Week 1?'))return;
+      await act('start',{revision:preview.revision,tied_seeds});preview=null;await refreshAfterAction();return;
     }
     if(action==='create-round'){
       if(!confirm('Open the next fixed playoff round using its fixed calendar lock?'))return;

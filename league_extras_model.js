@@ -1,17 +1,15 @@
 // Deterministic, read-only league features for profiles, awards and weekly studio coverage.
 // Uses ONLY published regular-season weeks, their official scores, and finalized playoffs.
 (function(root,factory){
- const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;
+ const api=factory(typeof module==='object' && module.exports ? require('./season_standings.js') : root.SeasonStandings);if(typeof module==='object'&&module.exports)module.exports=api;
  else root.LeagueExtrasModel=api;
-})(typeof globalThis!=='undefined'?globalThis:this,function(){
+})(typeof globalThis!=='undefined'?globalThis:this,function(Standings){
  const num=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?Number(v):null;
  const value=v=>num(v)??0;
  const pct=(n,d)=>d?100*n/d:0;
  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
  const compare=(a,b)=>String(a).localeCompare(String(b));
  const name=p=>(typeof globalThis!=='undefined'?globalThis.MemberNames?.full(p):null)||p?.display_name||p?.username||'Member';
- // Both season and historical standings use the accumulated "points" field.
- const sorted=(a,b)=>b.points-a.points||b.correct-a.correct||b.wins-a.wins||compare(a.name,b.name);
  function clean(data={}){
    const season=data.seasonId||null;
    const weeks=(data.weeks||[]).filter(w=>w?.id&&w.status==='published'&&
@@ -38,10 +36,6 @@
      picks:(data.picks||[]).filter(p=>knownIds.has(p.week_id)),
      postseason:data.postseason||null,seasonId:season};
  }
- function rankOfTotals(members){
-   const list=[...members].sort(sorted);
-   return Object.fromEntries(list.map((x,i)=>[x.id,i+1]));
- }
  function rarePickLedger(d){
    const ids=d.profiles.map(p=>p.id),profiles=new Map(d.profiles.map(p=>[p.id,p]));
    if(ids.length!==8)return [];
@@ -61,6 +55,7 @@
  }
  function build(data={}){
    const d=clean(data);
+   const table=Standings.build(d.weeks,d.scores,d.seasonId);
    const byId=new Map(d.profiles.map(p=>[p.id,{id:p.id,name:name(p),username:p.username||'',profile:p,
      weeks:[],points:0,correct:0,questions:0,wins:0,podiums:0,perfects:0,
      runnerUps:0,rareCorrect:0,rareSolo:0,rank:null,bestFinish:null}]));
@@ -86,8 +81,8 @@
        if(!member.bestFinish||placement<member.bestFinish)member.bestFinish=placement;
        weekRows.push(row);
      }
-     const order=allPlayers.filter(p=>p.weeks.length).sort(sorted);
-     const ranks=rankOfTotals(order);
+     const {order:rows,rank:ranks}=table.snapshots[weekly.length];
+     const order=rows.map(p=>byId.get(p.id));
      const changes=previousRanks?order.map(m=>({id:m.id,name:m.name,
        from:previousRanks[m.id],to:ranks[m.id],change:previousRanks[m.id]-ranks[m.id]}))
        .sort((a,b)=>b.change-a.change||a.to-b.to):[];
@@ -119,20 +114,13 @@
        lastFive:w.slice(-5).map(row=>row.placement),
        powerScore:m.questions>0?(0.65*(recentQuestions?recentRate:rate)+0.35*rate):null};
    });
-   const rankings=[...members].sort(sorted);
-   rankings.forEach((p,i)=>p.rank=d.weeks.length?i+1:null);
+   const rankings=[...members].sort((a,b)=>(table.rank[a.id]||0)-(table.rank[b.id]||0));
+   rankings.forEach(p=>p.rank=table.rank[p.id]??null);
    const h2h={};
    for(const a of members)for(const b of members){
      if(a.id===b.id)continue;
-     const bw=new Map(b.weeks.map(row=>[row.weekId,row]));
-     let aWins=0,bWins=0,ties=0;
-     for(const w of a.weeks){
-       const x=bw.get(w.weekId);if(!x)continue;
-       if(w.placement<x.placement)aWins++;
-       else if(w.placement>x.placement)bWins++;
-       else ties++;
-     }
-     h2h[a.id+':'+b.id]={aWins,bWins,ties,total:aWins+bWins+ties};
+     const {wins=0,losses=0,ties=0}=table.records.get(a.id)?.get(b.id)||{};
+     h2h[a.id+':'+b.id]={aWins:wins,bWins:losses,ties,total:wins+losses+ties};
    }
    const power=members.filter(m=>m.powerScore!==null).sort((a,b)=>
      b.powerScore-a.powerScore||b.correct-a.correct||compare(a.name,b.name))

@@ -1,19 +1,17 @@
 // League News Center: deterministic, source-backed headlines from OFFICIALLY PUBLISHED
 // league results. No AI-generated quotes, fictional interviews or unfinalized winners.
 (function(root,factory){
-  const api=factory();
+  const api=factory(typeof module==='object' && module.exports ? require('./season_standings.js') : root.SeasonStandings);
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.LeagueNewsModel=api;
-})(typeof globalThis!=='undefined'?globalThis:this,function(){
+})(typeof globalThis!=='undefined'?globalThis:this,function(Standings){
   const number=v=>v===null||v===undefined||v===''?NaN:Number(v);
   const fmt=v=>Number(v).toFixed(1).replace(/\.0$/,'');
   const valid=v=>Number.isFinite(number(v));
   const stable=(a,b)=>String(a).localeCompare(String(b));
-  function competitionRanks(points){
-    const rows=[...points].sort((a,b)=>b.total-a.total||stable(a.name,b.name));
-    const ranks={};for(let i=0;i<rows.length;i++)
-      ranks[rows[i].id]=1+rows.filter(p=>p.total>rows[i].total).length;
-    return ranks;
+  function competitionRanks(players) {
+    const rows=[...players];
+    return Object.fromEntries(rows.map(p=>[p.id,p.rank??(1+rows.filter(q=>Standings.compare(q,p)<0).length)]));
   }
   function title(person){return person?.name||'Member';}
   function oddsMap(snapshots=[]){
@@ -25,7 +23,7 @@
       (w.phase==null||w.phase==='regular')&&(!seasonId||!w.season_id||w.season_id===seasonId))
       .sort((a,b)=>Number(a.number)-Number(b.number)||stable(a.id,b.id));
     const entries=[],issues=[];
-    const running=new Map();
+    const verified=new Map();
     let previousRanks=null,previousLeaders=[],priorBest=-1,previousWeekId=null;
     const odds=oddsMap(oddsSnapshots);
     function story(week,type,headline,deck,body,priority=50,category='weekly',details={}){
@@ -42,17 +40,17 @@
         issues.push({weekId:w.id,weekName:w.name||'Week '+w.number,reason:'Incomplete official score records'});
         continue; // Never claim a weekly winner using partial or provisional scores.
       }
+      verified.set(w,rows);
+    }
+    const {snapshots}=Standings.build([...verified.keys()],scores,seasonId);
+    for(const {week:w,order,rank:rankAfter} of snapshots){
+      const rows=verified.get(w);
       const members=rows.map(r=>({
         id:r.user_id,name:names[r.user_id],placement:Number(r.placement),
         correct:Number(r.correct_count),questions:Number(r.question_count),
         points:Number(r.total_points),bracket:Number(r.cfp_bracket_points||0)
       }));
-      members.forEach(m=>{
-        const past=running.get(m.id)||{id:m.id,name:m.name,total:0,correct:0,wins:0};
-        running.set(m.id,{...past,total:past.total+m.points+m.bracket,
-          correct:past.correct+m.correct,wins:past.wins+(m.placement===1?1:0)});
-      });
-      const after=[...running.values()],rankAfter=competitionRanks(after);
+      const after=order.map(p=>({...p,name:names[p.id]}));
       const leaders=after.filter(p=>rankAfter[p.id]===1).map(p=>p.id);
       const winners=members.filter(m=>m.placement===1).sort((a,b)=>stable(a.name,b.name));
       const weekStories=[];
@@ -90,7 +88,7 @@
           weekStories.push(story(w,'movement',mover.name+' '+lead+' '+mover.change+' place'+(mover.change===1?'':'s'), 
             'The biggest positive regular-season standings move in '+(w.name||'this week')+'.',[
             mover.name+' moved from #'+mover.before+' to #'+mover.after+' on cumulative season points.',
-            'Ranks are based on total season points, with equal point totals sharing a position.'
+            'Ties on season points go to correct picks, weekly wins, head-to-head record, then lower average tiebreaker error.'
           ],75,'standings',{playerIds:[mover.id],movement:mover.change}));
         }
         if(leaders.length===1&&!previousLeaders.includes(leaders[0])){

@@ -83,44 +83,24 @@
 
   async function seasonText(){
     if(window.Postseason){const data=await window.Postseason.load();if(data?.settings.frozen_at)return ['PICK’EM · FINAL REGULAR SEASON','',...data.entries.map(e=>'Seed #'+e.seed+' '+e.display_name+' — '+fmt(e.regular_season_points)+' pts')].join('\n');}
-    const [profiles,weeks,allScores]=await Promise.all([
+    const [profiles,published,allScores]=await Promise.all([
       db('profiles?select=id,display_name,username'),
-      db('weeks?phase=eq.regular&status=eq.published&select=id,number,name&order=number.asc'),
+      db('weeks?phase=eq.regular&status=eq.published&select=id,number,name,season_id,tiebreaker_result&order=number.asc'),
       db('week_scores?select=*,weeks!inner(phase)&weeks.phase=eq.regular')
     ]);
+    const {weeks,current,history,previousRank:prevRank}=window.SeasonStandings.build(
+      published,allScores,typeof week==='undefined'?null:week?.season_id);
     if(!weeks.length) throw new Error('No published standings');
-    const ids=new Set(weeks.map(w=>w.id));
-    const scores=allScores.filter(s=>ids.has(s.week_id));
     const pmap=Object.fromEntries(profiles.map(p=>[p.id,p]));
-    const latest=weeks[weeks.length-1], priorIds=new Set(weeks.slice(0,-1).map(w=>w.id));
-    const totals={},correct={},questions={},latestScore={},priorTotals={};
-    scores.forEach(s=>{
-      totals[s.user_id]=(totals[s.user_id]||0)+seasonPoints(s);
-      correct[s.user_id]=(correct[s.user_id]||0)+n(s.correct_count);
-      questions[s.user_id]=(questions[s.user_id]||0)+n(s.question_count);
-      if(s.week_id===latest.id) latestScore[s.user_id]=s;
-      if(priorIds.has(s.week_id)) priorTotals[s.user_id]=(priorTotals[s.user_id]||0)+seasonPoints(s);
-    });
-    const nm=id=>name(pmap[id]);
-    const current=Object.keys(totals).sort((a,b)=>totals[b]-totals[a]||nm(a).localeCompare(nm(b)));
-    const prev=Object.keys(priorTotals).sort((a,b)=>priorTotals[b]-priorTotals[a]||nm(a).localeCompare(nm(b)));
-    const prevRank=Object.fromEntries(prev.map((id,i)=>[id,i+1]));
-    const running={},history=Object.fromEntries(current.map(id=>[id,[]]));
-    weeks.forEach(w=>{
-      scores.filter(s=>s.week_id===w.id).forEach(s=>running[s.user_id]=(running[s.user_id]||0)+seasonPoints(s));
-      const r=Object.keys(running).sort((a,b)=>running[b]-running[a]||nm(a).localeCompare(nm(b)));
-      const ranks=Object.fromEntries(r.map((id,i)=>[id,i+1]));
-      current.forEach(id=>history[id].push(ranks[id]||null));
-    });
-
+    const latest=weeks.at(-1),nm=id=>name(pmap[id]);
     const lines=["🏆 PICK'EM — 2026 SEASON STANDINGS",'Through '+(latest.name||('Week '+latest.number)),''];
-    current.forEach((id,i)=>{
-      const rank=i+1, lp=latestScore[id]?.placement?'#'+latestScore[id].placement:'—';
-      const pc=questions[id]?correct[id]/questions[id]*100:0;
+    current.forEach(({id,rank,total,correct,questions,last,shared})=>{
+      const lp=last?.placement?'#'+last.placement:'—';
+      const pc=questions?correct/questions*100:0;
       let move='—';
       if(weeks.length>=2&&prevRank[id]){ const d=prevRank[id]-rank; move=d>0?'↑'+d:d<0?'↓'+Math.abs(d):'—'; }
       const hist=history[id].map((r,j)=>'W'+weeks[j].number+' '+(r?'#'+r:'—')).join(' → ');
-      lines.push('#'+rank+' '+nm(id)+' — '+fmt(totals[id])+' pts');
+      lines.push((shared?'T':'#')+rank+' '+nm(id)+' — '+fmt(total)+' pts');
       lines.push('   Pick %: '+pc.toFixed(1)+'% • Last week: '+lp+' • Movement: '+move);
       lines.push('   Rank history: '+hist);
     });

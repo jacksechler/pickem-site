@@ -28,6 +28,7 @@ await db.exec(await fs.readFile(new URL('../supabase/migrations/20261005081500_f
 await db.exec(await fs.readFile(new URL('../supabase/migrations/20261005083000_restore_postseason_action_execution.sql',import.meta.url),'utf8'));
 await db.exec(await fs.readFile(new URL('../supabase/migrations/20261109153527_championship_fresh_start.sql',import.meta.url),'utf8'));
 await db.exec(await fs.readFile(new URL('../supabase/migrations/20261219042744_cfp_bracket_season_points.sql',import.meta.url),'utf8'));
+await db.exec(await fs.readFile(new URL('../supabase/migrations/20261221111716_season_standings_tiebreakers.sql',import.meta.url),'utf8'));
 await db.exec('grant usage on schema public to authenticated');
 await db.exec('grant execute on all functions in schema public to authenticated');
 await db.exec('grant execute on function public.postseason_action(text,jsonb) to authenticated');
@@ -129,6 +130,39 @@ test('postseason acceptance cases in isolated PostgreSQL',async t=>{
   assert.deepEqual(preview.rows.map(r=>Number(r.points)),[102,100,96,94,91,88,85,81]);
   assert.deepEqual(await q("select to_jsonb(s)-'cfp_bracket_points' as score from week_scores s order by week_id,user_id"),before);
   await adjust(0);
+ });
+ await t.test('seeds use season totals, correct, wins, weekly finishes and average absolute error in order',async()=>{
+  const a=players[1],b=players[2];
+  const pair=async()=> (await action('preview_start')).rows.filter(r=>[a,b].includes(r.user_id));
+  await q("update week_scores set total_points=5, tiebreaker_answer=48 where user_id=$1",[b]);
+  await q("update week_scores set tiebreaker_answer=68 where user_id=$1",[a]);
+  assert.equal((await pair())[0].user_id,a,'better weekly finishes beat smaller errors');
+  await q("update week_scores set placement=1 where user_id=$1 and week_id in (select id from weeks where number=1)",[b]);
+  assert.equal((await pair())[0].user_id,b,'a weekly win precedes head-to-head');
+  await q("update week_scores set correct_count=4 where user_id=$1 and placement=1",[b]);
+  assert.equal((await pair())[0].user_id,a,'correct picks precede wins');
+  await q("update week_scores set placement=case when w.number<=10 then 2 else 3 end,correct_count=5,tiebreaker_answer=case when w.number=20 then 48 when w.number=1 then null else 53 end from weeks w where w.id=week_id and user_id=$1",[a]);
+  await q("update week_scores set placement=case when w.number<=10 then 3 else 2 end,correct_count=5,tiebreaker_answer=case when w.number=20 then 58 when w.number%2=0 then 47 else 49 end from weeks w where w.id=week_id and user_id=$1",[b]);
+  const rows=await pair();
+  assert.deepEqual(rows.map(r=>r.user_id),[b,a]);
+  assert.equal(rows[0].head_to_head,0);
+  assert.equal(rows[0].average_delta,1.45);
+  assert.ok(Math.abs(rows[1].average_delta-90/19)<1e-9);
+  await q('update week_scores set tiebreaker_answer=null where user_id=any($1::uuid[])',[[a,b]]);
+  const tied=await action('preview_start');
+  assert.deepEqual(tied.rows.slice(1,3).map(r=>[r.seed,r.tie_count,r.starting_bonus]),[[2,2,null],[2,2,null]]);
+  for (const choices of [{},{[a]:2,[b]:2},{[a]:1,[b]:3}]) {
+    await assert.rejects(action('start',{revision:tied.revision,tied_seeds:choices}),/different seed/);
+  }
+  await db.exec('begin; set local role authenticated;');
+  try {
+    await q("select set_config('request.jwt.claim.sub',$1,true)",[players[0]]);
+    await q("select postseason_action('start',$1::jsonb)",[JSON.stringify({season_id:sid,revision:tied.revision,tied_seeds:{[a]:3,[b]:2}})]);
+    const assigned=await q('select user_id from playoff_entries where seed in (2,3) order by seed');
+    assert.deepEqual(assigned.map(p=>p.user_id),[b,a]);
+  } finally { await db.exec('rollback'); }
+  await q('update week_scores set placement=2 where user_id=$1',[a]);
+  await q('update week_scores set placement=3,total_points=4.8 where user_id=$1',[b]);
  });
  let wildcard;
  await t.test('start snapshots exactly eight fixed seeds and points and is idempotent',async()=>{

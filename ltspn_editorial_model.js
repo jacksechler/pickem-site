@@ -1,10 +1,10 @@
 // LTSPN long-form reporting. Evidence comes exclusively from finalized league cards,
 // eight-submission question rows, official placements, and retrospective rank math.
 (function(root,factory){
-  const api=factory();
+  const api=factory(typeof module==='object' && module.exports ? require('./season_standings.js') : root.SeasonStandings);
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.LTSPNEditorialModel=api;
-})(typeof globalThis!=='undefined'?globalThis:this,function(){
+})(typeof globalThis!=='undefined'?globalThis:this,function(Standings){
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const fmt=n=>Number(n).toFixed(1).replace(/\.0$/,'');
   const valid=n=>n!==null&&n!==undefined&&n!==''&&Number.isFinite(Number(n));
@@ -22,12 +22,7 @@
       questionCount:Number(r.question_count)}))
       .sort((a,b)=>a.placement-b.placement||b.correct-a.correct||a.name.localeCompare(b.name));
   }
-  function stand(players){
-    const rows=[...players].sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));
-    const map={};
-    rows.forEach(r=>map[r.id]=1+rows.filter(x=>x.total>r.total).length);
-    return map;
-  }
+  const stand=players=>Object.fromEntries(players.map(p=>[p.id,p.rank]));
   function questionHighlights(questions,picks,members,weekId){
     const candidates=questions.filter(q=>q.week_id===weekId&&q.counts_for_score!==false&&
       q.result!==null&&q.result!==undefined && q.id);
@@ -149,7 +144,7 @@
       body.push('The officially published scoreboard confirms the results and finishing positions, but a complete eight-person question-by-question archive is not available for this week. LTSPN cannot reliably identify which individual picks were rare or decisive without the original answer ledger, so this recap focuses on verified totals rather than guessing.');
     }
     const names=Object.fromEntries(profiles.filter(p=>p.id).map(p=>[p.id,typeof globalThis!=='undefined'&&globalThis.MemberNames?.full(p)||p.display_name||p.username||'Member']));
-    const after=stand([...totals.values()]),ranked=[...totals.values()].sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));
+    const after=stand([...totals.values()]),ranked=[...totals.values()];
     const leader=ranked[0];
     const before=previous?stand([...previous.values()]):null;
     const movement=winners.map(w=>{
@@ -192,19 +187,22 @@
     const ordered=[...weeks].filter(w=>w.id&&w.status==='published'&&(w.phase==null||w.phase==='regular')&&
       (!seasonId||!w.season_id||w.season_id===seasonId))
       .sort((a,b)=>Number(a.number)-Number(b.number));
-    const totals=new Map(),original=new Map(news.entries.map(e=>[e.id,e]));
+    const verified=new Map(),original=new Map(news.entries.map(e=>[e.id,e]));
     const rebuilt=[];
+    let totals=new Map();
     for(const week of ordered){
       const base=original.get(week.id);
       if(!base)continue;
       const official=scores.filter(s=>s.week_id===week.id);
       if(official.length!==8||new Set(official.map(s=>s.user_id)).size!==8)continue;
-      const previous=new Map([...totals].map(([id,r])=>[id,{...r}]));
-      const members=sortedMembers(official,names);
-      members.forEach(m=>{
-        const old=totals.get(m.id)||{id:m.id,name:m.name,total:0};
-        totals.set(m.id,{...old,total:old.total+m.total+m.bracket});
-      });
+      verified.set(week,official);
+    }
+    const {snapshots}=Standings.build([...verified.keys()],scores,seasonId);
+    for(const {week,order} of snapshots){
+      const base=original.get(week.id);
+      const previous=totals;
+      const members=sortedMembers(verified.get(week),names);
+      totals=new Map(order.map(p=>[p.id,{...p,name:names[p.id]}]));
       const highlights=questionHighlights(questions,picks,members,week.id);
       const recap=buildRecap({week,members,highlights,previous,totals,profiles,submissions});
       const originalStories=base.stories||[];
@@ -224,7 +222,7 @@
             'That leaderboard was determined by correct answers and the official tiebreaker rules.',
           ...highlights.slice(0,2).map(q=>describePick(q)),
           'The regular-season table is a separate cumulative points race. Following '+base.name+
-            ', '+[...totals.values()].sort((a,b)=>b.total-a.total).slice(0,2)
+            ', '+[...totals.values()].slice(0,2)
             .map(m=>m.name+' had '+fmt(m.total)+' season points').join(' and ')+
             '. Only results already published through this week are counted.',
           'LTSPN uses archived answers and commissioner-published scores for this report. There are no invented interviews, game scores, or on-field events.'

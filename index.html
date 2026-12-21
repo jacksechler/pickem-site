@@ -16,7 +16,7 @@
 </style>
 <link rel="stylesheet" href="redesign.css?v=4">
 <link rel="stylesheet" href="gameday.css?v=1">
-<link rel="stylesheet" href="postseason.css?v=5">
+<link rel="stylesheet" href="postseason.css?v=6">
 <link rel="stylesheet" href="playoff_race.css?v=1">
 <link rel="stylesheet" href="live_scores.css?v=1">
 <link rel="stylesheet" href="mobile_ux.css?v=4">
@@ -98,7 +98,20 @@
   <p id="gdAnnouncement" class="gd-sr" role="status" aria-live="polite" aria-atomic="true"></p>
   <div id="gdContent"></div>
 </section>
-<section id="standings" class="page hidden"><div class="hero"><div><div class="eyebrow">2026 SEASON</div><h1>Standings</h1></div></div><div id="standingsBox" class="card"><section id="seasonPointsGraph" class="card" style="margin-top:18px;min-width:0"></section></div></section>
+<section id="standings" class="page hidden"><div class="hero"><div><div class="eyebrow">2026 SEASON</div><h1>Standings</h1></div></div><div id="standingsBox" class="card"><section id="seasonPointsGraph" class="card" style="margin-top:18px;min-width:0"></section></div>
+  <section class="card season-tie-rules" id="seasonTieRules" aria-labelledby="seasonTieTitle">
+    <h2 id="seasonTieTitle">Season tiebreakers</h2>
+    <p class="muted">The first difference decides the higher rank and playoff seed. Players tied on all five share a rank until the commissioner assigns their playoff seeds.</p>
+    <p id="seasonTieNotes" hidden></p>
+    <ol>
+      <li><strong>Season points</strong><span>Highest total, including bonuses and CFP bracket adjustments.</span></li>
+      <li><strong>Season correct picks</strong><span>Most correct picks across all published regular-season weeks.</span></li>
+      <li><strong>Season wins</strong><span>Most first-place finishes. Shared wins count.</span></li>
+      <li><strong>Head-to-head</strong><span>The higher weekly finish earns a win against each tied opponent. We rank players by wins minus losses. Tied finishes count neither way.</span></li>
+      <li><strong>Average weekly tiebreaker Δ</strong><span>The smallest average distance from the actual result wins. Guesses over and under count equally. Weeks missing a guess or result are skipped. Players with no valid guesses rank last.</span></li>
+    </ol>
+  </section>
+</section>
 <section id="stats" class="page hidden"><div class="hero"><div><div class="eyebrow">YOUR 2026 SEASON</div><h1>Stats</h1><div class="muted">Updates after each week is scored and published.</div></div></div><div id="statsBox"></div></section>
 <section id="commissioner" class="page hidden"><div class="hero"><div><div class="eyebrow">COMMISSIONER</div><h1 id="commWeek">Current Week</h1></div></div><div id="commissionerBox"></div></section>
 <section id="playoffs" class="page hidden" aria-labelledby="playoffsTitle">
@@ -191,7 +204,21 @@ async function nextPick(){
   return window.PickReview.submit();
 }
 async function renderLeague(){const box=el('leagueBox');if(!week){box.innerHTML='<div class="card">No active week.</div>';return;}if(!locked()){box.innerHTML='<div class="notice"><b>🔒 Everyone\'s picks stay private until this week locks.</b></div>';return;}try{const profiles=await db('profiles?select=id,display_name,username'),names={};profiles.forEach(p=>names[p.id]=window.MemberNames?.full(p)||p.display_name);const subs=await db('submissions?week_id=eq.'+week.id+'&select=user_id,tiebreaker_answer'),users=subs.map(s=>s.user_id);const picks=await db('picks?week_id=eq.'+week.id+'&select=user_id,question_id,answer'),map={};picks.forEach(p=>{(map[p.question_id]??={})[p.user_id]=p.answer});let h='<div class="card tablewrap"><table class="table"><thead><tr><th>Question</th>'+users.map(u=>'<th>'+esc(names[u]||'Player')+'</th>').join('')+'</tr></thead><tbody>';questions.forEach(q=>{h+='<tr><td><b>'+esc(q.prompt)+'</b></td>'+users.map(u=>'<td>'+esc(map[q.id]?.[u]??'—')+'</td>').join('')+'</tr>';});h+='</tbody></table></div>';box.innerHTML=h;}catch(e){box.innerHTML='<div class="notice">Could not load league picks.</div>';}}
-async function renderStandings(){if(!session)return;const box=el('standingsBox');try{const scores=await db('week_scores?select=user_id,total_points,cfp_bracket_points,weeks!inner(phase)&weeks.phase=eq.regular'),profiles=await db('profiles?select=id,display_name,username'),names={};profiles.forEach(p=>names[p.id]=window.MemberNames?.full(p)||p.display_name);if(!scores.length){box.innerHTML='<h2>No published scores yet</h2><p class="muted">Season standings appear after the first week is scored and published.</p>';return;}const totals={};scores.forEach(s=>totals[s.user_id]=(totals[s.user_id]||0)+seasonPoints(s));const rows=Object.entries(totals).sort((a,b)=>b[1]-a[1]);box.innerHTML='<div class="tablewrap"><table class="table"><thead><tr><th>Rank</th><th>Player</th><th>Points</th></tr></thead><tbody>'+rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+esc(names[r[0]]||'Player')+'</b></td><td><b>'+r[1]+'</b></td></tr>').join('')+'</tbody></table></div>';}catch(e){box.innerHTML='Standings unavailable.';}}
+async function renderStandings(){
+  if(!session)return;
+  const box=el('standingsBox');
+  try{
+    const [weeks,scores,profiles]=await Promise.all([
+      db('weeks?phase=eq.regular&status=eq.published&select=id,number,season_id,tiebreaker_result&order=number.asc'),
+      db('week_scores?select=*,weeks!inner(phase,status)&weeks.phase=eq.regular&weeks.status=eq.published'),
+      db('profiles?select=id,display_name,username')]);
+    const {current}=window.SeasonStandings.build(weeks,scores,week?.season_id);
+    const names=Object.fromEntries(profiles.map(p=>[p.id,window.MemberNames?.full(p)||p.display_name]));
+    box.innerHTML=current.length?'<div class="tablewrap"><table class="table"><thead><tr><th>Rank</th><th>Player</th><th>Points</th></tr></thead><tbody>'+
+      current.map(p=>'<tr><td>'+(p.shared?'T':'')+p.rank+'</td><td>'+esc(names[p.id])+'</td><td>'+p.total+'</td></tr>').join('')+
+      '</tbody></table></div>':'<h2>No published scores yet</h2>';
+  }catch(e){box.innerHTML='<div class="notice">Standings unavailable.</div>';}
+}
 async function renderStats(){if(!session)return;const box=el('statsBox');if(!box)return;try{const scores=await db('week_scores?user_id=eq.'+session.user.id+'&select=*,weeks!inner(phase)&weeks.phase=eq.regular'),weeks=await db('weeks?select=id,number,name'),weekMap={};weeks.forEach(w=>weekMap[w.id]=w);if(!scores.length){box.innerHTML='<div class="card"><h2>No published stats yet</h2><p class="muted">Your stats will appear here after the first week is scored and published.</p></div>';return;}const n=v=>Number(v||0),fmt=v=>Number(v).toFixed(1).replace(/\.0$/,'');const totalPoints=scores.reduce((a,s)=>a+seasonPoints(s),0),correct=scores.reduce((a,s)=>a+n(s.correct_count),0),qTotal=scores.reduce((a,s)=>a+n(s.question_count),0),pickRate=qTotal?correct/qTotal*100:0,wins=scores.filter(s=>n(s.placement)===1).length,perfect=scores.filter(s=>n(s.question_count)>0&&n(s.correct_count)===n(s.question_count)).length,unicorns=scores.reduce((a,s)=>a+n(s.unicorn_count),0),upsets=scores.reduce((a,s)=>a+n(s.upset_count),0),longest=Math.max(0,...scores.map(s=>n(s.opening_streak))),pcts=scores.map(s=>s.pick_percentage!=null?n(s.pick_percentage):(n(s.question_count)?n(s.correct_count)/n(s.question_count)*100:0)),best=Math.max(...pcts),worst=Math.min(...pcts);let h='<div class="grid three"><div class="card"><div class="muted">Season Points</div><div class="big">'+fmt(totalPoints)+'</div></div><div class="card"><div class="muted">Pick Rate</div><div class="big">'+pickRate.toFixed(1)+'%</div></div><div class="card"><div class="muted">Correct Picks</div><div class="big">'+correct+'/'+qTotal+'</div></div><div class="card"><div class="muted">Weekly Wins</div><div class="big">'+wins+'</div></div><div class="card"><div class="muted">Perfect Rounds</div><div class="big">'+perfect+'</div></div><div class="card"><div class="muted">Unicorns</div><div class="big">'+unicorns+'</div></div><div class="card"><div class="muted">Upsets</div><div class="big">'+upsets+'</div></div><div class="card"><div class="muted">Best / Worst Week</div><div class="big">'+best.toFixed(0)+'% / '+worst.toFixed(0)+'%</div></div><div class="card"><div class="muted">Longest Opening Streak</div><div class="big">'+longest+'</div></div></div>';const rows=[...scores].sort((a,b)=>n(weekMap[b.week_id]?.number)-n(weekMap[a.week_id]?.number));h+='<div class="card tablewrap"><h2>Week-by-Week</h2><table class="table"><thead><tr><th>Week</th><th>Finish</th><th>Correct</th><th>Pick %</th><th>Points</th></tr></thead><tbody>'+rows.map(r=>{const w=weekMap[r.week_id]||{},pct=r.pick_percentage!=null?n(r.pick_percentage):(n(r.question_count)?n(r.correct_count)/n(r.question_count)*100:0);return '<tr><td><b>'+esc(w.name||('Week '+(w.number||'')))+'</b></td><td>'+(r.placement?('#'+r.placement):'—')+'</td><td>'+n(r.correct_count)+'/'+n(r.question_count)+'</td><td>'+pct.toFixed(1)+'%</td><td><b>'+fmt(n(r.total_points))+'</b></td></tr>';}).join('')+'</tbody></table></div>';box.innerHTML=h;}catch(e){box.innerHTML='<div class="notice">Could not load stats yet.</div>';}}
 async function renderCommissioner(){if(profile?.role!=='commissioner')return;const box=el('commissionerBox');let subs=[],slots=[],profiles=[];if(week)try{subs=await db('submissions?week_id=eq.'+week.id+'&select=user_id,submitted_at');}catch{}try{slots=await db('player_slots?select=slot,display_name,username,claimed_by&order=slot.asc');}catch{}try{profiles=await db('profiles?select=id,display_name,username,role');}catch{}el('commWeek').textContent=week?week.name:'Create First Week';let h='';if(!week){h+='<div class="card"><h2>Create Week</h2><label>Week number</label><input id="newWeekNumber" type="number" value="1"><label>Name</label><input id="newWeekName" value="Week 1"><label>Week-specific lock</label><input id="newWeekLock" type="datetime-local"><label>Tiebreaker prompt</label><input id="newTie" value="Total points in the final game?"><button class="btn full" onclick="createWeek()">Create Week</button></div>';}else{h+='<div class="comm-grid"><div class="card"><h2>'+esc(week.name)+'</h2><p class="muted">'+(locked()?'Locked':'Open')+' · deadline only affects this week</p><label>Week-specific lock</label><input id="weekLock" type="datetime-local" value="'+esc(toLocalInputValue(week.lock_at))+'"><label>Tiebreaker prompt</label><input id="tiePrompt" value="'+esc(week.tiebreaker_prompt||'')+'"><button class="btn full" onclick="saveWeekSettings()">Save Week Settings</button></div><div class="card"><div class="muted">Submissions</div><div class="big">'+subs.length+'/8</div><div class="muted">Players submitted</div></div></div>';if(!locked())h+='<div class="card"><h2>Add Question</h2><label>Sport</label><select id="qSport"><option>NFL</option><option>CFB</option><option>CBB</option><option>Bowls</option><option>CFP</option><option>NBA</option><option>MLB</option><option>Other</option></select><label>Question</label><input id="qPrompt" placeholder="Who wins?"><label>Choices (comma separated)</label><input id="qOptions" placeholder="Team A, Team B"><button class="btn full" onclick="addQuestion()">Add Question</button></div>';h+='<div class="card"><h2>Questions</h2>'+questions.map((q,i)=>'<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line)"><div><span class="pill">'+esc(q.sport||'Other')+'</span> <b>'+(i+1)+'. '+esc(q.prompt)+'</b></div><span class="muted">'+(Array.isArray(q.answer_options)?q.answer_options.length:0)+' choices</span></div>').join('')+'</div>';}
 if(week){const submittedMap=new Map(subs.map(s=>[s.user_id,s.submitted_at]));const people=[];const commissioner=profiles.find(p=>p.role==='commissioner');if(commissioner)people.push({id:commissioner.id,name:window.MemberNames?.full(commissioner)||commissioner.display_name||'Commissioner',active:true});for(const s of slots){const claimed=s.claimed_by?profiles.find(p=>p.id===s.claimed_by):null;people.push({id:s.claimed_by||null,name:(claimed&&window.MemberNames?.full(claimed))||window.MemberNames?.full(s)||s.display_name||('Player '+s.slot),active:!!s.claimed_by});}h+='<div class="card"><h2>Submission Status</h2><p class="muted"><b>'+subs.length+'/8 submitted</b></p>'+people.slice(0,8).map(p=>{const when=p.id&&submittedMap.get(p.id);const status=when?'<span class="pill good">✓ Submitted</span>':p.active?'<span class="pill wait">Not submitted</span>':'<span class="pill wait">Not activated</span>';const detail=when?'<div class="mini">'+esc(new Date(when).toLocaleString())+'</div>':'';return '<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line)"><div><b>'+esc(p.name)+'</b>'+detail+'</div>'+status+'</div>';}).join('')+'</div>';}
@@ -205,28 +232,29 @@ async function saveWeekSettings(){try{const lock=el('weekLock').value;if(!lock)r
 async function addQuestion(){const opts=el('qOptions').value.split(',').map(x=>x.trim()).filter(Boolean);if(!el('qPrompt').value.trim()||opts.length<2)return alert('Enter a question and at least two choices.');try{await db('questions',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({week_id:week.id,position:questions.length+1,sport:el('qSport').value,question_type:'Multiple Choice',prompt:el('qPrompt').value.trim(),answer_options:opts,counts_for_score:true})});await loadData();renderHome();renderCommissioner();}catch(e){alert('Could not add question.');}}
 </script>
 <script src="member_names.js?v=5"></script>
+<script src="season_standings.js?v=1"></script>
 <script src="pick_review.js?v=1"></script>
 <script src="auth_session.js?v=1"></script>
 <script src="regular_scoring_core.js?v=3"></script>
 <script src="commissioner_v2.js?v=9"></script>
 <script src="playoff_race_model.js?v=3"></script>
-<script src="stats_v2.js?v=14"></script>
+<script src="stats_v2.js?v=15"></script>
 <script src="account_tools.js?v=2"></script>
-<script src="live_weekend.js?v=7"></script>
+<script src="live_weekend.js?v=8"></script>
 <script src="screenshot_grid.js?v=4"></script>
 <script src="notifications.js?v=7"></script>
-<script src="features_v3.js?v=4"></script>
+<script src="features_v3.js?v=5"></script>
 <script src="notification_status.js?v=3"></script>
-<script src="history_profiles.js?v=9"></script>
+<script src="history_profiles.js?v=10"></script>
 <script src="mobile_grid_fix.js?v=3"></script>
 <script src="potential_unicorn.js?v=3"></script>
 <script src="commissioner_admin_tools.js?v=4"></script>
 <script src="archived_week_editor.js?v=6"></script>
-<script src="app_update.js?v=2026.12.18.1"></script>
+<script src="app_update.js?v=2026.12.21.1"></script>
 <script src="quality_fixes.js?v=5"></script>
 <script src="gameday_model.js?v=3"></script>
 <script src="weekly_standings_v2.js?v=5"></script>
-<script src="copy_standings.js?v=7"></script>
+<script src="copy_standings.js?v=8"></script>
 <script src="path_to_win.js?v=4"></script>
 <script src="finish_week_controls.js?v=3"></script>
 <script src="redesign.js?v=10"></script>
@@ -234,11 +262,11 @@ async function addQuestion(){const opts=el('qOptions').value.split(',').map(x=>x
 <script src="playoff_advancement_model.js?v=1"></script>
 <script src="championship_odds_model.js?v=2"></script>
 <script src="championship_history_model.js?v=4"></script>
-<script src="league_news_model.js?v=4"></script>
-<script src="ltspn_editorial_model.js?v=4"></script>
+<script src="league_news_model.js?v=5"></script>
+<script src="ltspn_editorial_model.js?v=5"></script>
 <script src="playoff_race.js?v=4"></script>
 <script src="playoff_advancement.js?v=5"></script>
-<script src="postseason.js?v=15"></script>
+<script src="postseason.js?v=16"></script>
 <script src="live_scores_model.js?v=3"></script>
 <script src="live_scores.js?v=3"></script>
 <script src="post_lock_override.js?v=2"></script>
@@ -248,16 +276,16 @@ async function addQuestion(){const opts=el('qOptions').value.split(',').map(x=>x
 <script src="mobile_ux.js?v=4"></script>
 <script src="share_grid.js?v=6"></script>
 <script src="opening_reveals.js?v=5"></script>
-<script src="league_central.js?v=6"></script>
+<script src="league_central.js?v=7"></script>
 <script src="championship_history.js?v=5"></script>
 <script src="weekly_win_odds_model.js?v=2"></script>
 <script src="weekly_percentage_model.js?v=1"></script>
 <script src="weekly_win_odds.js?v=6"></script>
 <script src="dnp_week_model.js?v=1"></script>
-<script src="league_news.js?v=5"></script>
-<script src="league_extras_model.js?v=5"></script>
+<script src="league_news.js?v=6"></script>
+<script src="league_extras_model.js?v=6"></script>
 <script src="championship_scoreboard.js?v=3"></script>
-<script src="league_extras.js?v=6"></script>
+<script src="league_extras.js?v=7"></script>
 <script src="ltspn_poll_graphic.js?v=2"></script>
 <script src="ltspn_poll_model.js?v=1"></script>
 <script src="ltspn_poll.js?v=5"></script>
@@ -265,7 +293,7 @@ async function addQuestion(){const opts=el('qOptions').value.split(',').map(x=>x
 <script src="iphone_experience.js?v=1"></script>
 <script src="question_batch_model.js?v=1"></script>
 <script src="question_batch_release.js?v=1"></script>
-<script src="season_points.js?v=5"></script>
+<script src="season_points.js?v=6"></script>
 <script src="playoff_live.js?v=1"></script>
 </body>
 </html>

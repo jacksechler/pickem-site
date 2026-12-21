@@ -31,8 +31,8 @@
   const isLogged=()=>!!session?.user?.id && !$('app')?.classList.contains('hidden');
   async function getData(){
     const [weekRows,scoreRows,people]=await Promise.all([
-      db('weeks?select=id,name,number,phase,status,season_id&phase=eq.regular&status=eq.published&order=number.asc'),
-      db('week_scores?select=week_id,user_id,total_points,cfp_bracket_points,correct_count,question_count,placement,weeks!inner(phase,status)&weeks.phase=eq.regular&weeks.status=eq.published'),
+      db('weeks?select=id,name,number,phase,status,season_id,tiebreaker_result&phase=eq.regular&status=eq.published&order=number.asc'),
+      db('week_scores?select=week_id,user_id,total_points,cfp_bracket_points,correct_count,question_count,placement,tiebreaker_answer,weeks!inner(phase,status)&weeks.phase=eq.regular&weeks.status=eq.published'),
       db('profiles?select=id,display_name,username')
     ]);
     const currentSeason=typeof week!=='undefined'?week?.season_id:null;
@@ -42,16 +42,9 @@
     const names=Object.fromEntries(people.map(p=>[p.id,window.MemberNames?.full(p)||p.display_name||'Member']));
     const scoredWeeks=weeks.filter(w=>scores.some(s=>s.week_id===w.id));
     const byWeek=new Map(scoredWeeks.map(w=>[w.id,scores.filter(s=>s.week_id===w.id)]));
-    const totals=Object.fromEntries(people.map(p=>[p.id,0]));
-    const correct=Object.fromEntries(people.map(p=>[p.id,0]));
-    const wins=Object.fromEntries(people.map(p=>[p.id,0]));
-    scores.forEach(s=>{
-      totals[s.user_id]=(totals[s.user_id]||0)+seasonPoints(s);
-      correct[s.user_id]=(correct[s.user_id]||0)+Number(s.correct_count||0);
-      if(Number(s.placement)===1)wins[s.user_id]=(wins[s.user_id]||0)+1;
-    });
-    const rank=people.map(p=>({id:p.id,name:names[p.id],total:totals[p.id],correct:correct[p.id],wins:wins[p.id]}))
-      .sort((a,b)=>b.total-a.total||b.correct-a.correct||b.wins-a.wins||a.name.localeCompare(b.name));
+    const {current,previousRank,records}=window.SeasonStandings.build(weeks,scores,currentSeason);
+    const rank=current.length?current.map(p=>({...p,name:names[p.id]})):
+      people.map(p=>({id:p.id,name:names[p.id],total:0,correct:0,wins:0}));
     // The postseason calendar has 20 regular-season cards, even before they are created.
     const regularWeekCount=20;
     const remainingWeeks=Math.max(0,regularWeekCount-scoredWeeks.length);
@@ -67,7 +60,7 @@
           playoffForecast=await window.PlayoffAdvancement.getChampionship(playoffState);
       } catch(e) { console.debug('Playoff home forecast temporarily unavailable',e); }
     }
-    return {weeks,scoredWeeks,byWeek,names,rank,scores,forecast,playoffForecast,regularWeekCount};
+    return {weeks,scoredWeeks,byWeek,names,rank,previousRank,records,scores,forecast,playoffForecast,regularWeekCount};
   }
   function probabilityModel(d){
     // Deterministic bootstrap of remaining regular-season cards using each player's historical weekly scores.
@@ -116,9 +109,7 @@
     const winners=latest.filter(s=>Number(s.placement)===1).map(s=>d.names[s.user_id]||'Member');
     const myLast=latest.find(s=>s.user_id===session.user.id);
     const myWeeklyRank=myLast?Number(myLast.placement):null;
-    const oldTotals=Object.fromEntries(d.rank.map(p=>[p.id,p.total-seasonPoints(d.byWeek.get(last.id)?.find(s=>s.user_id===p.id))]));
-    const oldRank=d.rank.slice().sort((a,b)=>oldTotals[b.id]-oldTotals[a.id]||a.name.localeCompare(b.name));
-    const movements=d.rank.map((p,i)=>({name:p.name,delta:oldRank.findIndex(x=>x.id===p.id)-i})).sort((a,b)=>b.delta-a.delta);
+    const movements=d.rank.map(p=>({name:p.name,delta:(d.previousRank[p.id]??p.rank)-p.rank})).sort((a,b)=>b.delta-a.delta);
     const f=d.forecast;
     const p=f?.kind==='estimate'?{
       remaining:f.weeksRemaining,samples:f.samples,
@@ -127,10 +118,10 @@
     const remaining=Math.max(0,d.regularWeekCount-d.scoredWeeks.length);
     let html='<div class="lc-shell"><div class="lc-header"><div><div class="lc-kicker">2026–27 • Regular season</div><h2>LEAGUE CENTRAL</h2><div class="muted">The road to the postseason starts here.</div></div><button class="lc-action" id="lcRefresh">↻ Refresh</button></div>';
     html+='<div class="lc-grid"><div class="lc-tile gold"><small>Championship race leader</small><strong>'+esc2(leader.name)+'</strong><small>'+fmt(leader.total)+' season points</small></div>';
-    html+='<div class="lc-tile"><small>Your current seed</small><strong>#'+(d.rank.findIndex(x=>x.id===me?.id)+1)+'</strong><small>'+fmt(me?.total)+' points · '+(me?.total===leader.total?'Tied for the lead':fmt(leader.total-(me?.total||0))+' behind leader')+'</small></div>';
+    html+='<div class="lc-tile"><small>Your current seed</small><strong>#'+(me?.rank||'—')+'</strong><small>'+fmt(me?.total)+' points · '+(me?.rank===1?(me.shared?'Joint leader':'Season leader'):me?.total===leader.total?'Level on points':fmt(leader.total-(me?.total||0))+' behind leader')+'</small></div>';
     html+='<div class="lc-tile"><small>Regular-season cards</small><strong>'+d.scoredWeeks.length+' / '+d.regularWeekCount+'</strong><small>'+remaining+' card'+(remaining===1?'':'s')+' remaining</small></div></div>';
     html+=crownHtml(d);
-    html+='<div class="lc-split"><section class="lc-section"><h3>🏆 The Championship Race</h3><div class="lc-list">'+d.rank.map((x,i)=>item('#'+(i+1)+' '+x.name,fmt(x.total)+' pts',x.id===session.user.id?'Your position':'')).join('')+'</div></section>';
+    html+='<div class="lc-split"><section class="lc-section"><h3>🏆 The Championship Race</h3><div class="lc-list">'+d.rank.map(x=>item((x.shared?'T':'#')+x.rank+' '+x.name,fmt(x.total)+' pts',x.id===session.user.id?'Your position':'')).join('')+'</div></section>';
     html+='<section class="lc-section"><h3>📰 '+esc2(last?.name||'Latest week')+' · League Headlines</h3><div class="lc-list">';
     html+=item('Weekly winner'+(winners.length>1?'s':''),winners.join(', ')||'Awaiting official placement',fmt(topScore)+' correct picks');
     if(myWeeklyRank)html+=item('Your weekly finish','#'+myWeeklyRank,fmt(myLast.total_points)+' points');
@@ -141,8 +132,10 @@
     if(p){html+='<p class="lc-sub">Projected regular-season seed probabilities from the same '+p.samples.toLocaleString()+' full-season simulations ('+p.remaining+' unscored cards). All eight make the playoffs.</p>';
       html+=d.rank.map(x=>{const a=p.counts[x.id],first=Math.round(100*a[0]/p.samples),top3=Math.round(100*a.slice(0,3).reduce((s,n)=>s+n,0)/p.samples);return '<div class="lc-item" style="'+window.MemberNames.teamStyle(x)+'"><div style="flex:1"><b>'+esc2(x.name)+'</b><div class="lc-sub">'+first+'% top seed · '+top3+'% top 3</div><div class="lc-bar"><span style="width:'+top3+'%"></span></div></div></div>';}).join('');
     }else html+='<p class="muted">Seed projections activate after at least three scored regular-season cards and enough historical results. Everyone qualifies for the playoffs; seeding is what matters.</p>';
-    html+='</section><section class="lc-section"><h3>⚔️ Rivalries</h3><p class="lc-sub">Head-to-head weekly scores. Ties are recorded as ties; these records do not change league scoring.</p>';
-    const rivals=d.rank.filter(x=>x.id!==session.user.id).map(x=>{let wins=0,losses=0,ties=0;for(const w of d.scoredWeeks){const a=d.byWeek.get(w.id).find(s=>s.user_id===session.user.id),b=d.byWeek.get(w.id).find(s=>s.user_id===x.id);if(!a||!b)continue;const delta=Number(a.total_points)-Number(b.total_points);if(delta>0)wins++;else if(delta<0)losses++;else ties++;}return {name:x.name,wins,losses,ties};});
+    html+='</section><section class="lc-section"><h3>⚔️ Rivalries</h3><p class="lc-sub">Weekly finishes determine the head-to-head tiebreaker. Equal finishes count as ties.</p>';
+    const rivals=d.rank.filter(x=>x.id!==session.user.id).map(x=>({
+      name:x.name,wins:0,losses:0,ties:0,...d.records.get(session.user.id)?.get(x.id)
+    }));
     html+=rivals.map(x=>item(x.name,x.wins+'–'+x.losses+'–'+x.ties,'Your W–L–T in scored weeks')).join('')+'</section></div>';
     const best=d.scores.slice().sort((a,b)=>Number(b.total_points)-Number(a.total_points))[0];
     const wins={};for(const w of d.scoredWeeks){const rows=d.byWeek.get(w.id);rows.filter(x=>Number(x.placement)===1).forEach(x=>wins[x.user_id]=(wins[x.user_id]||0)+1);}

@@ -66,8 +66,8 @@
     const promise=(async()=>{
       const [profiles,weeks,scores]=await Promise.all([
         db('profiles?select=id,display_name,username'),
-        db('weeks?phase=eq.regular&status=eq.published&select=id,name,number,status,phase,season_id,published_at&order=number.asc'),
-        db('week_scores?select=week_id,user_id,total_points,cfp_bracket_points,correct_count,question_count,placement,unicorn_count,upset_count,opening_streak,weeks!inner(phase,status)&weeks.phase=eq.regular&weeks.status=eq.published')
+        db('weeks?phase=eq.regular&status=eq.published&select=id,name,number,status,phase,season_id,published_at,tiebreaker_result&order=number.asc'),
+        db('week_scores?select=week_id,user_id,total_points,cfp_bracket_points,correct_count,question_count,placement,unicorn_count,upset_count,opening_streak,tiebreaker_answer,weeks!inner(phase,status)&weeks.phase=eq.regular&weeks.status=eq.published')
       ]);
       if(![profiles,weeks,scores].every(Array.isArray))throw Error('Published league records are unavailable.');
       // Postseason pages can load with no active regular-season card.

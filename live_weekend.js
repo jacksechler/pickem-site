@@ -199,23 +199,15 @@
   async function getHomeDashboard(){
     if(!session || !profile) return '';
     const [publishedWeeks,allScores,profiles] = await Promise.all([
-      db('weeks?phase=eq.regular&status=eq.published&select=id,number,name&order=number.asc'),
+      db('weeks?phase=eq.regular&status=eq.published&select=id,number,name,season_id,tiebreaker_result&order=number.asc'),
       db('week_scores?select=*,weeks!inner(phase)&weeks.phase=eq.regular'),
       db('profiles?select=id,display_name,username')
     ]);
-    const pubIds=new Set(publishedWeeks.map(w=>w.id));
-    const scores=allScores.filter(s=>pubIds.has(s.week_id));
+    const {current,rank}=window.SeasonStandings.build(publishedWeeks,allScores,week?.season_id);
     const names=Object.fromEntries(profiles.map(p=>[p.id,pname(p)]));
-    const totals={},correct={},qcount={};
-    scores.forEach(s=>{
-      totals[s.user_id]=(totals[s.user_id]||0)+seasonPoints(s);
-      correct[s.user_id]=(correct[s.user_id]||0)+num(s.correct_count);
-      qcount[s.user_id]=(qcount[s.user_id]||0)+num(s.question_count);
-    });
-    const ranked=Object.keys(totals).sort((a,b)=>totals[b]-totals[a] || (names[a]||'').localeCompare(names[b]||''));
-    const myRank=ranked.indexOf(session.user.id)+1;
-    const latest=publishedWeeks[publishedWeeks.length-1];
-    const lastScore=latest?scores.find(s=>s.week_id===latest.id&&s.user_id===session.user.id):null;
+    const me=current.find(p=>p.id===session.user.id);
+    const myRank=me?.rank;
+    const lastScore=me?.last;
 
     let liveCorrect=0,liveDecided=0;
     if(week && locked()){
@@ -225,19 +217,19 @@
       liveDecided=dq.length;
       liveCorrect=dq.filter(q=>same(pm[q.id],q.result)).length;
     }
-    const seasonPct=qcount[session.user.id]?correct[session.user.id]/qcount[session.user.id]*100:0;
-    const top5=ranked.slice(0,5);
+    const seasonPct=me?.questions?me.correct/me.questions*100:0;
+    const top5=current.filter(p=>p.rank<=5);
     let h='<div id="homeDashboardExtra">';
     h+='<div class="eyebrow" style="margin-top:24px">SEASON DASHBOARD</div><div class="grid three">'+
       '<div class="card"><div class="muted">Season Rank</div><div class="big">'+(myRank?'#'+myRank:'—')+'</div></div>'+
-      '<div class="card"><div class="muted">Season Points</div><div class="big">'+fmt(totals[session.user.id]||0)+'</div></div>'+
+      '<div class="card"><div class="muted">Season Points</div><div class="big">'+fmt(me?.total||0)+'</div></div>'+
       '<div class="card"><div class="muted">Season Pick %</div><div class="big">'+seasonPct.toFixed(1)+'%</div></div>'+
       '<div class="card"><div class="muted">Live This Week</div><div class="big">'+(locked()?(liveCorrect+'/'+liveDecided):'🔒')+'</div><div class="mini">correct / decided</div></div>'+
       '<div class="card"><div class="muted">Last Week Finish</div><div class="big">'+(lastScore?.placement?'#'+lastScore.placement:'—')+'</div></div>'+
       '<div class="card"><div class="muted">Last Week Points</div><div class="big">'+(lastScore?fmt(lastScore.total_points):'—')+'</div></div></div>';
-    h+='<div class="card"><div class="row" style="align-items:flex-end"><div><div class="eyebrow">STANDINGS SNAPSHOT</div><h2 style="margin:4px 0">Top of the Table</h2></div><button class="btn secondary" onclick="showPage(\'standings\',document.querySelector(\'[data-page=standings]\'))">Full Standings</button></div><div style="margin-top:10px">'+top5.map((id,i)=>{
-      const medal=i===0?'🥇':i===1?'🥈':i===2?'🥉':'#'+(i+1);
-      return '<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line)"><div><b>'+medal+' '+esc(names[id]||'Player')+'</b></div><div style="font-size:18px;font-weight:950;color:var(--accent)">'+fmt(totals[id])+' pts</div></div>';
+    h+='<div class="card"><div class="row" style="align-items:flex-end"><div><div class="eyebrow">STANDINGS SNAPSHOT</div><h2 style="margin:4px 0">Top of the Table</h2></div><button class="btn secondary" onclick="showPage(\'standings\',document.querySelector(\'[data-page=standings]\'))">Full Standings</button></div><div style="margin-top:10px">'+top5.map(({id,total,shared})=>{
+      const medal=shared?'T'+rank[id]:rank[id]===1?'🥇':rank[id]===2?'🥈':rank[id]===3?'🥉':'#'+rank[id];
+      return '<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line)"><div><b>'+medal+' '+esc(names[id]||'Player')+'</b></div><div style="font-size:18px;font-weight:950;color:var(--accent)">'+fmt(total)+' pts</div></div>';
     }).join('')+'</div></div></div>';
     return h;
   }

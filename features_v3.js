@@ -20,41 +20,21 @@
     if(!force && seasonCache && Date.now()-seasonCacheAt < 10000) return seasonCache;
     const [profiles,weeks,rawScores] = await Promise.all([
       db('profiles?select=id,display_name,username,role'),
-      db('weeks?phase=eq.regular&select=id,number,name,status,published_at&order=number.asc'),
+      db('weeks?phase=eq.regular&select=id,number,name,status,published_at,season_id,tiebreaker_result&order=number.asc'),
       db('week_scores?select=*,weeks!inner(phase)&weeks.phase=eq.regular')
     ]);
-    const published = weeks.filter(w=>w.status==='published');
-    const pubIds = new Set(published.map(w=>w.id));
-    const scores = rawScores.filter(s=>pubIds.has(s.week_id));
+    const {weeks:published,scores,current,rank:currentRank,history:rankHistory,snapshots}=
+      window.SeasonStandings.build(weeks,rawScores,week?.season_id);
     const names = Object.fromEntries(profiles.map(p=>[p.id,nameOfProfile(p)]));
     const weekMap = Object.fromEntries(published.map(w=>[w.id,w]));
-    const totals = {}, correct = {}, qcount = {};
-    scores.forEach(s=>{
-      totals[s.user_id]=(totals[s.user_id]||0)+seasonPoints(s);
-      correct[s.user_id]=(correct[s.user_id]||0)+n(s.correct_count);
-      qcount[s.user_id]=(qcount[s.user_id]||0)+n(s.question_count);
+    const totals={},correct={},qcount={};
+    current.forEach(p=>{totals[p.id]=p.total;correct[p.id]=p.correct;qcount[p.id]=p.questions;});
+    const currentIds=current.map(p=>p.id),movementByWeek={};
+    snapshots.forEach(({week:w,rank},i)=>{
+      const prior=snapshots[i-1]?.rank||{};
+      movementByWeek[w.id]=Object.fromEntries(currentIds.map(id=>[id,
+        prior[id]&&rank[id]?prior[id]-rank[id]:0]));
     });
-    const allPlayerIds = profiles.map(p=>p.id).filter(id=>scores.some(s=>s.user_id===id));
-    const rankIds = ids => [...ids].sort((a,b)=>n(totals[b])-n(totals[a]) || (names[a]||'').localeCompare(names[b]||''));
-    const currentIds = rankIds(allPlayerIds);
-    const currentRank = Object.fromEntries(currentIds.map((id,i)=>[id,i+1]));
-
-    const running = {};
-    const rankHistory = Object.fromEntries(profiles.map(p=>[p.id,[]]));
-    const movementByWeek = {};
-    let priorRanks = {};
-    published.forEach(w=>{
-      scores.filter(s=>s.week_id===w.id).forEach(s=>running[s.user_id]=(running[s.user_id]||0)+seasonPoints(s));
-      const ids = Object.keys(running).sort((a,b)=>running[b]-running[a] || (names[a]||'').localeCompare(names[b]||''));
-      const ranks = Object.fromEntries(ids.map((id,i)=>[id,i+1]));
-      movementByWeek[w.id]={};
-      profiles.forEach(p=>{
-        rankHistory[p.id].push(ranks[p.id]||null);
-        movementByWeek[w.id][p.id]=(priorRanks[p.id]&&ranks[p.id]) ? priorRanks[p.id]-ranks[p.id] : 0;
-      });
-      priorRanks=ranks;
-    });
-
     seasonCache={profiles,published,scores,names,weekMap,totals,correct,qcount,currentIds,currentRank,rankHistory,movementByWeek};
     seasonCacheAt=Date.now();
     return seasonCache;
