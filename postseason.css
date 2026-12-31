@@ -401,3 +401,29 @@
 #seasonTieRules li::marker { color: var(--accent); font-weight: 800; }
 #seasonTieRules strong { padding-left: 6px; font-size: .95rem; }
 #seasonTieRules li span { display: block; margin: 3px 0 0 1.55rem; color: var(--muted); font-size: .855rem; }
+
+.ps-plan-fields,.ps-draft-row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;min-width:0;margin:14px 0}
+.ps-plan-fields label,.ps-draft-row label,.ps-draft label {display:block;font-weight:600;margin:0;min-width:0}
+.ps-plan-fields :is(input,select),.ps-draft :is(input,textarea,select) {display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;margin-top:6px;min-height:44px;font-size:16px}
+.ps-plan-fields input::-webkit-date-and-time-value {text-align:left}
+.ps-wide {grid-column:1/-1}
+.ps-draft {border:1px solid #ad935990;border-radius:14px;padding:14px 16px;margin:14px 0;background:linear-gradient(125deg,#d1aa4910,transparent)}
+.ps-draft summary {cursor:pointer;color:var(--gold,#f5ce7e);font-weight:750;line-height:1.6}
+.ps-draft .ps-badge {margin-left:6px;white-space:normal}
+.ps-draft form {counter-reset:questions}
+.ps-draft-row {border:1px solid var(--line);padding:14px;border-radius:12px;grid-template-columns:minmax(90px,1fr) minmax(0,3fr);counter-increment:questions}
+.ps-draft-row legend {padding:0 6px;font-weight:700;font-size:14px}
+.ps-draft-row legend::after {content:" " counter(questions)}
+.ps-draft-row .btn {grid-column:1/-1;justify-self:start}
+.ps-draft [data-import] {margin-top:15px}
+.ps-draft [hidden] {display:none!important}
+.ps-draft .batch-errors {color:#ff9689}
+.ps-draft .btn,[data-ps-calendar] .btn,#psNextRound .btn {min-height:44px}
+[data-ps-calendar] {margin:18px 0;border-top:1px solid var(--line)}
+[data-ps-calendar] [role=status] {color:var(--green)}
+@media(max-width:600px) {
+  .ps-plan-fields,.ps-draft-row {grid-template-columns:minmax(0,1fr)}
+  .ps-draft,.ps-draft-row {padding:12px}
+  .ps-draft .btn,[data-ps-calendar] .btn,#psNextRound .btn {width:100%;white-space:normal}
+  .ps-draft .ps-badge {margin:4px 0 0}
+}

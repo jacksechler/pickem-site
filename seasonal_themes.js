@@ -44,7 +44,18 @@
   const thanksgiving = '<div class="tg-garland" aria-hidden="true">🍁 🍂 🌽 🍁 🥧 🍂 🍁</div><div class="tg-feast-body"><span class="tg-turkey" aria-hidden="true">🦃</span><div class="tg-copy"><div class="tg-kicker">NOVEMBER 19–26</div><h2>Thanksgiving Week</h2></div><span class="tg-harvest" aria-hidden="true">🎃<span>🏈 🍁</span></span></div>';
   const christmas = '<div class="holiday-art" aria-hidden="true"><img class="holiday-lights" src="holiday-assets/christmas-party-lights.svg" alt=""></div><div class="holiday-copy"><div class="holiday-date">DECEMBER 1–25</div><h2>Christmas at Pick’em</h2><div class="christmas-party" aria-hidden="true">🎄 🎁 🎅 🎁 🎄</div></div>';
   const newyear = '<div class="holiday-art" aria-hidden="true"><img class="holiday-firework holiday-firework-left" src="holiday-assets/newyear-firework.svg" alt=""><img class="holiday-firework holiday-firework-right" src="holiday-assets/newyear-firework.svg" alt=""></div><div class="holiday-copy"><div class="holiday-date">DECEMBER 31–JANUARY 1</div><h2>Happy New Year</h2><div class="holiday-year">2027</div></div>';
+  function openerMarkup() {
+    const values = model.remaining(Date.now());
+    const units = ['Days', 'Hours', 'Min', 'Sec'].map((label, i) =>
+      '<span><b data-opener-unit="' + i + '">' + values[i] + '</b><small>' + label + '</small></span>'
+    ).join('');
+    return '<div class="opener-copy"><div class="opener-kicker">Pick’em playoffs</div>' +
+      '<h2>Week 1 opens in</h2><time datetime="2027-01-11T10:00:00-05:00">Mon, Jan 11 · 10 AM ET</time></div>' +
+      '<img src="playoff-assets/championship-cup.svg" width="600" height="544" alt="">' +
+      '<div class="opener-clock" role="timer" aria-label="Time until Playoff Week 1 questions open">' + units + '</div>';
+  }
   const designs = {
+    opener: { name: 'Playoff Week 1 countdown' },
     playoffs: { name: 'Pick’em Playoffs' },
     thanksgiving: { name: 'Thanksgiving Week', markup: thanksgiving },
     christmas: { name: 'Christmas at Pick’em', markup: christmas },
@@ -99,7 +110,10 @@
       banner.className = (id === 'thanksgiving' ? 'tg-feast' : 'holiday-banner holiday-' + id) + (target === 'auth' ? ' holiday-welcome' : '');
       banner.setAttribute('data-seasonal-banner', id);
       banner.setAttribute('aria-label', design.name);
-      if (id === 'playoffs') {
+      if (id === 'opener') {
+        banner.className = 'opener-banner' + (target === 'auth' ? ' opener-welcome' : '');
+        banner.innerHTML = openerMarkup();
+      } else if (id === 'playoffs') {
         banner.className = 'po-hero';
         banner.innerHTML = playoffMarkup(target === 'mainContent');
         if (target === 'mainContent') banner.addEventListener('click', openRound);
@@ -133,14 +147,26 @@
     // URL-only preview: does not persist or affect any other visitor's theme.
     const previewId = new URLSearchParams(window.location?.search || '').get('themePreview');
     const preview = themes.find(candidate => candidate.id === previewId);
-    const season = preview || (playoffRound ? playoffs : model.at(now));
+    const scheduled = model.at(now);
+    // Opening a private playoff draft must not interrupt New Year’s or the countdown.
+    const season = preview || (scheduled?.id === 'opener' || scheduled?.id === 'newyear'
+      ? scheduled : playoffRound ? playoffs : scheduled);
     for (const candidate of themes) root.classList.toggle(candidate.id, season?.id === candidate.id);
     if (meta) meta.setAttribute('content', season?.color || originalColor);
     render(season?.id || null, Boolean(preview));
     clearTimeout(timer);
     // Wake exactly at a boundary, and also recheck for a changed device clock.
     const boundary = model.nextBoundary(now);
-    timer = setTimeout(sync, boundary === null ? 60000 : Math.max(1, Math.min(60000, boundary - now)));
+    let delay = Math.min(60000, (boundary ?? Infinity) - now);
+    if (season?.id === 'opener' && !document.hidden) {
+      const values = model.remaining(now);
+      for (const node of document.querySelectorAll('[data-opener-unit]')) {
+        const value = values[node.dataset?.openerUnit];
+        if (value && node.textContent !== value) node.textContent = value;
+      }
+      delay = Math.min(delay, 1000 - now % 1000);
+    }
+    timer = setTimeout(sync, Math.max(1, delay));
   }
 
   window.PickemPlayoffTheme = {

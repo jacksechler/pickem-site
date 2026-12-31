@@ -17,7 +17,9 @@ test('holidays start and end at Eastern midnight, including the year rollover', 
     ['2026-12-31T04:59:59.999Z', null],
     ['2026-12-31T05:00:00Z', 'newyear'],
     ['2027-01-02T04:59:59.999Z', 'newyear'],
-    ['2027-01-02T05:00:00Z', null],
+    ['2027-01-02T05:00:00Z', 'opener'],
+    ['2027-01-11T14:59:59.999Z', 'opener'],
+    ['2027-01-11T15:00:00Z', null],
     ['2027-12-01T05:00:00Z', null]
   ]) assert.equal(model.at(Date.parse(time))?.id || null, expected, time);
   assert.equal(model.at(NaN), null);
@@ -26,7 +28,10 @@ test('holidays start and end at Eastern midnight, including the year rollover', 
 test('next boundary supports idle-tab switching without a new deployment', () => {
   assert.equal(model.nextBoundary(Date.parse('2026-11-30T23:59:59-05:00')), Date.parse('2026-12-01T00:00:00-05:00'));
   assert.equal(model.nextBoundary(Date.parse('2026-12-01T00:00:00-05:00')), Date.parse('2026-12-26T00:00:00-05:00'));
-  assert.equal(model.nextBoundary(Date.parse('2027-01-02T00:00:00-05:00')), null);
+  assert.equal(model.nextBoundary(Date.parse('2027-01-02T00:00:00-05:00')), Date.parse('2027-01-11T15:00:00Z'));
+  assert.deepEqual(model.remaining(model.opener.start),['09','10','00','00']);
+  assert.deepEqual(model.remaining(model.opener.end-1),['00','00','00','01']);
+  assert.deepEqual(model.remaining(model.opener.end+2000),['00','00','00','00']);
 });
 
 test('open page changes banners once, then restores normal colors and removes decorations', () => {
@@ -76,7 +81,8 @@ test('open page changes banners once, then restores normal colors and removes de
     ['2026-12-01T00:00:00-05:00', 'christmas', 'Christmas at Pick’em', '#101b17'],
     ['2026-12-26T00:00:00-05:00', null, null, '#10151e'],
     ['2026-12-31T00:00:00-05:00', 'newyear', 'Happy New Year', '#0b1321'],
-    ['2027-01-02T00:00:00-05:00', null, null, '#10151e']
+    ['2027-01-02T00:00:00-05:00', 'opener', 'Week 1 opens in', '#08172d'],
+    ['2027-01-11T10:00:00-05:00', null, null, '#10151e']
   ]) {
     now = Date.parse(time);
     listeners.pageshow();
@@ -90,6 +96,13 @@ test('open page changes banners once, then restores normal colors and removes de
       assert.ok(scenes.every(s => s.node['aria-hidden'] === 'true'));
     } else assert.equal(scenes.length, 0, 'fireworks disappear with the New Year theme');
     if (heading) assert.ok(nodes[0].innerHTML.includes(heading));
+    if (expected === 'opener') {
+      assert.match(nodes[1].innerHTML,/Jan 11 · 10 AM ET/);
+      assert.equal([...timers.values()][0].delay,1000);
+      window.PickemPlayoffTheme.setRound(1);
+      assert.match(nodes[0].innerHTML,/Week 1 opens in/);
+      window.PickemPlayoffTheme.setRound(0);
+    }
     assert.equal(color, themeColor);
     assert.equal(timers.size, 1, 'resume does not accumulate timers');
   }
@@ -131,4 +144,45 @@ test('open page changes banners once, then restores normal colors and removes de
   assert.equal(nodes.length, 0);
   assert.deepEqual([...classes], []);
   assert.equal(color, '#10151e');
+});
+
+test('the commissioner edits in Eastern time even when the phone is elsewhere', () => {
+  const window={};
+  vm.runInNewContext(fs.readFileSync('playoff_schedule.js','utf8'),{window});
+  const {eastern,instant}=window.PlayoffSchedule;
+  assert.equal(instant('2027-01-11T10:00'),'2027-01-11T15:00:00.000Z');
+  assert.equal(instant('2027-01-11T14:32'),'2027-01-11T19:32:00.000Z');
+  assert.equal(eastern('2027-01-11T19:32:00Z'),'2027-01-11T14:32');
+  assert.equal(instant('2027-07-12T14:32'),'2027-07-12T18:32:00.000Z');
+  assert.throws(()=>instant('2027-03-14T02:10'),/valid Eastern/);
+});
+
+test('a waiting tab loads the actual card once and never publishes from the browser', async () => {
+  let now=model.opener.end-900, available=false, timer, loads=0;
+  const listeners={}, window={SeasonalThemesModel:model, addEventListener(k,f){listeners[k]=f;}};
+  const context={
+    window,session:{user:{id:'player'}},profile:{role:'player'},week:{phase:'regular',number:20},step:20,
+    document:{hidden:false,addEventListener(k,f){listeners[k]=f;},getElementById(){return null;}},
+    Date:{now:()=>now},setTimeout(fn,delay){timer={fn,delay};return 1;},clearTimeout(){timer=null;},
+    db:async (url,opts)=>{
+      assert.equal(opts,undefined);
+      assert.match(url,/playoff_round=eq.1&questions_released_at=not.is.null/);
+      return available?[{id:'first'}]:[];
+    },
+    loadData:async()=>{loads++;context.week={id:'first',phase:'playoff',playoff_round:1,questions_released_at:now};},
+    renderHome(){},renderPicks(){}
+  };
+  vm.runInNewContext(fs.readFileSync('question_batch_release.js','utf8'),context);
+  assert.equal(timer.delay,1400);
+  now+=1400;
+  await timer.fn();
+  assert.equal(loads,0);
+  assert.equal(timer.delay,3000);
+  available=true;
+  await timer.fn();
+  assert.equal(loads,1);
+  assert.equal(context.step,0);
+  await listeners.pageshow();
+  assert.equal(loads,1);
+  assert.equal(timer,null);
 });

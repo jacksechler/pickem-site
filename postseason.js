@@ -33,8 +33,14 @@
     for(const record of value.standings||[])fix(record);
     return value;
   }
+  async function seasonId() {
+    // An active private draft is deliberately invisible to ordinary players.
+    return currentSeason() || (await db('seasons?year=eq.2026&select=id&limit=1'))[0]?.id;
+  }
   async function load(sid=currentSeason(),wid=null,force=false) {
-    if(!sid||!session)return null;
+    if(!session)return null;
+    if(!sid)sid=await seasonId();
+    if(!sid)return null;
     const key=session.user.id+':'+sid+':'+(wid||'current'),hit=cache.get(key);
     if(!force&&hit&&Date.now()-hit.at<5000)return hit.value;
     const value=normalizeMemberNames(await rpc('postseason_state',{p_season_id:sid,p_week_id:wid}));
@@ -48,7 +54,7 @@
   }
   async function act(action,payload={}) {
     const result=await rpc('postseason_action',{p_action:action,p_payload:{season_id:currentSeason(),...payload}});
-    if(!action.startsWith('preview'))cache.clear();
+    if(!action.startsWith('preview')&&action!=='opener_draft')cache.clear();
     return result;
   }
 
@@ -147,8 +153,14 @@
       '<div><b>Earn your starting bonus</b><p>Final regular-season finish sets a one-time bonus: 1st +10, 2nd +8, 3rd +7, 4th +5, 5th +4, 6th +3, 7th +2, 8th +0. The bonus is awarded once and your playoff total carries through rounds 1–3. It does not carry into the finals.</p></div>'+
       '<div><b>Every correct pick adds 1</b><p>Every scored sport counts equally. Playoff rounds award no placement points or bonuses.</p></div>'+
       '<div><b>Survive the cut. Start the final at zero.</b><p>The top 6 advance, then 4, then 2. Both finalists reset to 0. The most correct picks in the championship week wins; existing tiebreaker rules apply.</p></div></div>'+
-      '<details class="ps-rules"><summary>Ties, deadlines, and picking after elimination</summary><ul><li>Equal totals use this round’s tiebreaker distance, then the higher saved regular-season seed. Live ties stay tied while the actual result is pending.</li><li>A missing submission earns zero. A missing tiebreaker ranks behind a supplied answer.</li><li>Every card has one lock. It can lock early when all active contenders submit: 8, 6, 4, or 2 members.</li><li>Eliminated members can keep picking for fun until lock. Their championship total stays frozen, and their submissions do not trigger early lock.</li><li>The semifinal card spans both weeks. Submit all picks by its initial Thursday lock; the final cut happens after the extended round.</li></ul></details></section>'+
-      '<section class="card ps-schedule"><div class="ps-heading"><div><div class="eyebrow">2027 PLAYOFF SCHEDULE</div><h2>Every round, at a glance</h2></div>'+button('Full season calendar','calendar')+'</div><p class="ps-note">All playoff dates and lock times are fixed in the postseason plan. They cannot be moved by the weekly blueprint or changed through the commissioner calendar.</p><div class="tablewrap"><table class="table ps-table"><thead><tr><th>Round</th><th>Games / setup</th><th>Field</th><th>Card lock</th></tr></thead><tbody>'+rounds.map(c=>'<tr><th scope="row">'+esc(c.label)+(c.round_number===3?'<small class="ps-extended-label">Extended round</small>':'')+'</th><td><b>'+date(c.starts_on)+'–'+date(c.ends_on)+'</b><small>'+esc(c.sports.join(' · '))+'</small><small>Setup: Tue, '+date(c.setup_date)+'</small></td><td>'+field[c.round_number-1].join(' → ')+'</td><td>'+stamp(c.suggested_lock_at)+'<small>'+(c.lock_confirmed?'Confirmed':'Proposed')+'</small></td></tr>').join('')+'</tbody></table></div><p class="ps-note">Semifinals include January 28–February 8 with one entry and one final cut. The next week is Championship, ending on Super Bowl Sunday. There is no off week.</p><p class="ps-note">CFB and CFP games fit the earlier rounds; the CFP title game is January 25. The later schedule combines CBB and NFL, with CFB still selectable when a real game fits. <a href="https://collegefootballplayoff.com/news/2026/6/1/26-27-broadcast-sked" target="_blank" rel="noopener noreferrer">CFP dates</a></p></section>';
+      '<details class="ps-rules"><summary>Ties, deadlines, and picking after elimination</summary><ul><li>Equal totals use this round’s tiebreaker distance, then the higher saved regular-season seed. Live ties stay tied while the actual result is pending.</li><li>A missing submission earns zero. A missing tiebreaker ranks behind a supplied answer.</li><li>Every card has one lock. It can lock early when all active contenders submit: 8, 6, 4, or 2 members.</li><li>Eliminated members can keep picking for fun until lock. Their championship total stays frozen, and their submissions do not trigger early lock.</li><li>The long semifinal is a single card. One deadline covers all of its games.</li></ul></details></section>'+
+      '<section class="card ps-schedule"><div class="ps-heading"><div><div class="eyebrow">2027 PLAYOFF SCHEDULE</div><h2>Every round, at a glance</h2></div>'+
+      button('Full season calendar','calendar')+'</div>'+
+      '<p class="ps-note">Playoff Week 1 opens '+stamp(data.settings.opener_release_at)+'. The commissioner can adjust each round. Picks lock early if all remaining players submit.</p>'+
+      '<div class="tablewrap"><table class="table ps-table"><thead><tr><th>Round</th><th>Games</th><th>Field</th><th>Pick deadline</th></tr></thead><tbody>'+
+      rounds.map(c=>'<tr><th scope="row">'+esc(c.label)+'</th><td><b>'+date(c.starts_on)+'–'+date(c.ends_on)+'</b><small>'+esc(c.sports.join(' · '))+'</small></td>'+
+        '<td>'+field[c.round_number-1].join(' → ')+'</td><td>'+stamp(c.suggested_lock_at)+'<small>'+(c.lock_confirmed?'Saved':'Suggested')+'</small></td></tr>').join('')+
+      '</tbody></table></div><p class="ps-note">The semifinal spans two weeks with one cut. Both finalists start the shorter championship at zero.</p></section>';
   }
   function renderPage() {
     if(rendering)return rendering;
@@ -159,7 +171,7 @@
       const box=$('playoffBox'), fingerprint=JSON.stringify([data.settings,data.calendar,data.entries,data.current,data.history]);
       if(box.dataset.fingerprint!==fingerprint) {
         const open=new Set([...box.querySelectorAll('details[open]')].map(d=>d.querySelector('summary')?.textContent));
-        box.innerHTML=data.settings.status==='scheduled'?'<div class="notice ps-upcoming"><b>Playoffs start in January</b><p>Explore the format and schedule now. Regular-season scoring is active until the commissioner starts Playoff Week 1.</p></div>'+funnel(data)+formatAndSchedule(data):champion(data)+funnel(data)+personal(data)+raceTable(data)+eliminated(data)+history(data)+'<details class="card ps-disclosure"><summary>Playoff format & schedule</summary>'+formatAndSchedule(data)+'</details>';
+        box.innerHTML=data.settings.status==='scheduled'?'<div class="notice ps-upcoming"><b>Playoff Week 1</b><p>Questions open '+stamp(data.settings.opener_release_at)+'. Regular-season results determine the starting order.</p></div>'+funnel(data)+formatAndSchedule(data):champion(data)+funnel(data)+personal(data)+raceTable(data)+eliminated(data)+history(data)+'<details class="card ps-disclosure"><summary>Playoff format & schedule</summary>'+formatAndSchedule(data)+'</details>';
         box.querySelectorAll('details').forEach(d=>{d.open=open.has(d.querySelector('summary')?.textContent);});
         box.dataset.fingerprint=fingerprint;
       }
@@ -173,17 +185,27 @@
   }
   function calendarHtml(data,existing) {
     const map=new Map(existing.map(w=>[w.number,w]));
-    return '<div class="card ps-calendar-intro"><h2>Weekly season schedule</h2><p>NFL and regular-season CFB share each card. College basketball joins in November; bowls and the CFP follow in December and January.</p><p class="ps-note"><b>Regular season:</b> these dates are a blueprint only. You can start the next week whenever you choose and set that week’s own lock time. <b>Playoffs:</b> the four-round schedule and locks are fixed. All dates use Eastern Time. Semifinals run January 28–February 8 as one extended card. Championship runs February 11–14 and finishes Sunday. There is no off week.</p></div>'+data.calendar.map(c=>{
-      const w=map.get(c.week_number),special=c.phase!=='regular'||[3,14,19,20].includes(c.week_number);
-      const badge=w?(w.status==='published'?'Final':w.is_active?'Current':'Created'):(c.phase==='playoff'?'Fixed':'Blueprint');
-      const lockLabel=c.phase==='playoff'?'Fixed lock':(w?'Saved lock':'Blueprint lock');
-      return '<details class="card ps-calendar-row '+(special?'ps-calendar-special':'')+'"><summary><span><b>'+esc(c.label)+'</b><small>'+date(c.starts_on)+'–'+date(c.ends_on)+' · '+esc(c.sports.join(' / ')||'No championship scoring')+'</small></span><span class="ps-badge">'+badge+'</span></summary><div class="ps-calendar-body"><dl><div><dt>Planned setup</dt><dd>Tue, '+date(c.setup_date)+'</dd></div><div><dt>'+lockLabel+'</dt><dd>'+stamp(w?.lock_at||c.suggested_lock_at)+'</dd></div><div><dt>Card finishes</dt><dd>'+date(c.ends_on)+(c.round_number===4?' · Sunday':' · after Monday games')+'</dd></div></dl><p>'+esc(c.notes)+'</p>'+(c.source_url?'<a href="'+attr(c.source_url)+'" target="_blank" rel="noopener noreferrer">Schedule source</a>':'')+'</div></details>';
+    return '<div class="card ps-calendar-intro"><h2>Weekly season schedule</h2>'+
+      '<p>Weeks run Monday through Sunday. The extended semifinal and short championship have their own game dates. All times are Eastern.</p>'+
+      '<p class="ps-note">Playoff Week 1 opens '+stamp(data.settings.opener_release_at)+'. The commissioner can change upcoming dates and deadlines. Each card locks early if everyone still competing submits.</p></div>'+
+      data.calendar.map(c=>{
+      const w=map.get(c.week_number),playoff=c.phase==='playoff';
+      const badge=w?(w.status==='published'?'Final':w.is_active?'Current':'Created'):(c.lock_confirmed?'Scheduled':'Planned');
+      const lockLabel=w||c.lock_confirmed?'Pick deadline':'Suggested deadline';
+      const editable=playoff&&!w&&profile?.role==='commissioner';
+      return '<details class="card ps-calendar-row '+(playoff?'ps-calendar-special':'')+'" id="psSlot'+c.slot+'"><summary><span><b>'+esc(w?.name||c.label)+'</b>'+
+        '<small>'+date(c.starts_on)+'–'+date(c.ends_on)+' · '+esc(c.sports.join(' / '))+'</small></span><span class="ps-badge">'+badge+'</span></summary>'+
+        '<div class="ps-calendar-body"><dl><div><dt>Week begins</dt><dd>Mon, '+date(c.setup_date)+'</dd></div><div><dt>'+lockLabel+'</dt><dd>'+stamp(w?.lock_at||c.suggested_lock_at)+'</dd></div>'+
+        '<div><dt>Last day</dt><dd>'+date(c.ends_on)+'</dd></div></dl><p>'+esc(c.notes)+'</p>'+
+        (editable?'<form data-ps-calendar="'+c.slot+'">'+window.PlayoffSchedule.fields(c)+'<button class="btn" type="submit">Save playoff week</button></form>':'')+
+        (c.source_url?'<a href="'+attr(c.source_url)+'" target="_blank" rel="noopener noreferrer">Schedule source</a>':'')+'</div></details>';
     }).join('');
   }
   async function renderCalendar() {
     $('seasonCalendarBox').innerHTML='<div class="card muted">Loading the season calendar…</div>';
     try {
-      const [data,existing]=await Promise.all([load(currentSeason(),null,true),db('weeks?season_id=eq.'+currentSeason()+'&select=id,number,status,is_active,lock_at')]);
+      const sid=await seasonId();
+      const [data,existing]=await Promise.all([load(sid,null,true),db('weeks?season_id=eq.'+sid+'&select=id,number,name,status,is_active,lock_at')]);
       if(data)$('seasonCalendarBox').innerHTML=calendarHtml(data,existing);
     } catch {$('seasonCalendarBox').innerHTML='<div class="notice">Couldn’t load the season calendar. Reopen it to retry.</div>';}
   }
@@ -205,13 +227,19 @@
         if(heading?.textContent==='Submissions') card.innerHTML='<div class="muted">Contender submissions</div><div class="big">'+count+' / '+needed+'</div><p class="ps-note">All contenders submitting locks this card early. Eliminated entries do not count toward auto-lock.</p>';
       }
     }
-    let setup='<section class="card" id="postseasonSetup"><div class="eyebrow">SEASON PLAN</div><h2>'+(scheduled?'Postseason ready for January':'Postseason controls')+'</h2><p class="muted">'+(scheduled?'Regular-season scoring is active. Twenty regular-season cards lead into the 8 → 6 → 4 → 2 → 1 postseason.':'Regular-season seeds and one-time starting bonuses are frozen. Every correct playoff pick is worth one point.')+'</p><div class="ps-actions">'+button('Season calendar','calendar');
+    const next=data.current?.round.status==='finalized'?data.calendar.find(c=>c.round_number===data.current.round.round_number+1):null;
+    if(week.number>=data.settings.regular_week_count)$('nextWeekLauncher')?.remove();
+    let setup='<section class="card" id="postseasonSetup"><div class="eyebrow">SEASON PLAN</div><h2>'+(scheduled?'Playoff setup':'Postseason controls')+'</h2>'+
+      '<p class="muted">'+(scheduled?'The first questions open '+stamp(data.settings.opener_release_at)+'. Save them in advance below.':'Regular-season seeds and starting bonuses are saved. Every correct playoff pick is worth one point.')+'</p>'+
+      (scheduled?'<div id="psPreparation" aria-live="polite"></div>':'')+'<div class="ps-actions">'+button('Season calendar','calendar');
     if(scheduled)setup+=button('Review starting standings','preview-start');
-    if(!scheduled&&data.current?.round.status==='finalized'&&data.current.round.round_number<4)setup+=button('Create '+(['','Playoff Week 1','Quarterfinals','Semifinals','Championship'][data.current.round.round_number+1]),'create-round');
     if(!scheduled)setup+=button('Open Playoffs','playoffs');
     setup+='</div><div id="postseasonStartPreview"></div>';
+    if(!scheduled&&next)setup+='<div id="psNextRound"><h3>Start '+esc(next.label)+'</h3>'+
+      window.PlayoffSchedule.fields(next,'Total points in the featured game?')+button('Create private draft','create-round','',false)+'</div>';
     if(!scheduled)setup+='<details class="ps-danger"><summary>Reset postseason</summary><p>This removes all playoff rounds, entries, picks and results, then unlocks the regular season. A commissioner audit is retained.</p>'+button('Reset all playoffs','reset')+'</details>';
     setup+='</section>';box.insertAdjacentHTML('afterbegin',setup);
+    if(scheduled)await window.PlayoffSchedule.prepare($('psPreparation'),data,act,stamp);
     if(week.phase==='playoff'&&week.status!=='published') {
       const current=(await load(week.season_id,week.id,true)).current;
       const timing=current.schedule_pending?'<p class="notice">This semifinal card continues through '+date(current.ends_on)+'. Finalize from '+stamp(current.finalize_not_before)+'.</p>':'';
@@ -220,7 +248,7 @@
     }
   }
   function startPreviewHtml(p) {
-    const ready=p.date_ready&&p.published_weeks===p.required_weeks&&p.rows.length===8;
+    const ready=p.published_weeks===p.required_weeks&&p.rows.length===8;
     const hasTie=p.rows.some(r=>r.tie_count>1);
     const choices=r=>'<select aria-label="Playoff seed for '+attr(r.display_name)+'" data-tied-player="'+attr(r.user_id)+'">'+
       '<option value="">Select seed</option>'+Array.from({length:r.tie_count},(_,i)=>{
@@ -233,8 +261,9 @@
       '<div class="tablewrap"><table class="table ps-table"><thead><tr><th>Seed</th><th>Member</th><th>Reg. pts</th><th>Playoff start</th></tr></thead><tbody>'+
       p.rows.map(r=>'<tr><td>'+(r.tie_count>1?'T':'#')+r.seed+'</td><td>'+window.MemberNames.marker(r)+esc(r.display_name)+
         '</td><td>'+fmt(r.points)+'</td><td>'+(r.tie_count>1?choices(r):'<b>+'+fmt(seedBonus(r.seed))+'</b>')+'</td></tr>').join('')+
-      '</tbody></table></div><p class="ps-note">Bonuses apply once. Playoff dates and locks are fixed by the season plan. Available from '+stamp(p.start_not_before)+'.</p>'+
-      button('Lock Regular Season & Start Playoffs','start',ready?'':'disabled',false);
+      '</tbody></table></div><p class="ps-note">'+(ready?'You can start the private draft now. Any saved questions will carry over.':'Publish all regular-season weeks and confirm the eight players to start.')+'</p>'+
+      (ready?window.PlayoffSchedule.fields(latest.calendar.find(c=>c.round_number===1),$('psPreparation')?.dataset.tie||'Total points in the featured game?'):'')+
+      button('Lock standings & start private draft','start',ready?'':'disabled',false);
   }
   async function beginCorrection(wid) {
     const data=await load(currentSeason(),wid,true),qs=await db('questions?week_id=eq.'+wid+'&select=*&order=position.asc');
@@ -276,12 +305,15 @@
         }
         tied_seeds[choice.dataset.tiedPlayer]=Number(choice.value);
       }
-      if(!confirm('Freeze the final regular-season standings and award the 10/8/7/5/4/3/2/0 starting bonuses, then open Playoff Week 1?'))return;
-      await act('start',{revision:preview.revision,tied_seeds});preview=null;await refreshAfterAction();return;
+      if($('psPreparation')?.dataset.dirty==='true')throw Error('Save the playoff questions before starting this round.');
+      const plan=window.PlayoffSchedule.read($('postseasonStartPreview'));
+      if(!confirm('Freeze regular-season standings, award the 10/8/7/5/4/3/2/0 starting bonuses and create the private playoff draft?'))return;
+      await act('start',{...plan,revision:preview.revision,tied_seeds});preview=null;await refreshAfterAction();return;
     }
     if(action==='create-round'){
-      if(!confirm('Open the next fixed playoff round using its fixed calendar lock?'))return;
-      await act('create_round');step=0;await refreshAfterAction();return;
+      const plan=window.PlayoffSchedule.read($('psNextRound'));
+      if(!confirm('Create '+plan.name+' with a '+stamp(plan.lock_at)+' deadline? Questions stay private until release.'))return;
+      await act('create_round',plan);step=0;await refreshAfterAction();return;
     }
     if(action==='save-tiebreaker'){
       const value=$('psActual').value;if(value===''||!Number.isFinite(Number(value)))throw new Error('Enter the actual tiebreaker number.');
@@ -331,8 +363,17 @@
   document.addEventListener('submit',async event=>{
     const form=event.target;if(!form.matches('[data-ps-calendar]'))return;event.preventDefault();
     const submit=form.querySelector('button');submit.disabled=true;
-    try{await act('save_calendar',{slot:Number(form.dataset.psCalendar),lock_at:new Date(form.elements.lock.value).toISOString()});await renderCalendar();}
-    catch(e){alert(e.message||'Couldn’t save the lock.');}finally{submit.disabled=false;}
+    try{
+      const slot=Number(form.dataset.psCalendar),plan=window.PlayoffSchedule.read(form);
+      await act('save_calendar',{slot,...plan});
+      await renderCalendar();
+      const row=$('psSlot'+slot);
+      if(row){
+        row.open=true;
+        row.querySelector('form')?.insertAdjacentHTML('beforeend','<p role="status">Schedule saved.</p>');
+        row.scrollIntoView({block:'nearest'});
+      }
+    }catch(e){alert(e.message||'Couldn’t save the week.');}finally{submit.disabled=false;}
   });
   const oldShow=window.showPage;
   window.showPage=function(id){const out=oldShow.apply(this,arguments);if(id==='playoffs')renderPage();if(id==='seasoncalendar')renderCalendar();return out;};

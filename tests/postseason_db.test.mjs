@@ -29,6 +29,22 @@ await db.exec(await fs.readFile(new URL('../supabase/migrations/20261005083000_r
 await db.exec(await fs.readFile(new URL('../supabase/migrations/20261109153527_championship_fresh_start.sql',import.meta.url),'utf8'));
 await db.exec(await fs.readFile(new URL('../supabase/migrations/20261219042744_cfp_bracket_season_points.sql',import.meta.url),'utf8'));
 await db.exec(await fs.readFile(new URL('../supabase/migrations/20261221111716_season_standings_tiebreakers.sql',import.meta.url),'utf8'));
+for (const filename of ['20261109093000_question_batch_release','20261109093500_grandfather_existing_question_edits']) {
+ await db.exec(await fs.readFile(new URL('../supabase/migrations/'+filename+'.sql',import.meta.url),'utf8'));
+}
+// Record the installed cron expression and run its actual SQL in the isolated database.
+await db.exec(`
+ alter table public.questions add column created_at timestamptz default now();
+ create schema cron;
+ create table cron.jobs(name text primary key, timing text, command text);
+ create function cron.schedule(text,text,text) returns int language sql as $$
+  insert into cron.jobs values($1,$2,$3) returning 1
+ $$;
+ create function cron.unschedule(text) returns boolean language sql as $$
+  delete from cron.jobs where name=$1 returning true
+ $$;
+`);
+await db.exec(await fs.readFile(new URL('../supabase/migrations/20261231141643_flexible_playoff_weeks_and_scheduled_opener.sql',import.meta.url),'utf8'));
 await db.exec('grant usage on schema public to authenticated');
 await db.exec('grant execute on all functions in schema public to authenticated');
 await db.exec('grant execute on function public.postseason_action(text,jsonb) to authenticated');
@@ -52,10 +68,23 @@ test('postseason acceptance cases in isolated PostgreSQL',async t=>{
   assert.deepEqual(s.calendar.filter(c=>c.phase==='playoff').map(c=>c.label),['Playoff Week 1','Quarterfinals','Semifinals','Championship']);
   const semi=s.calendar.find(c=>c.round_number===3);
   assert.equal(semi.starts_on,'2027-01-28');assert.equal(semi.ends_on,'2027-02-08');
-  assert.equal(new Date(semi.finalize_not_before).toISOString(),'2027-02-09T13:00:00.000Z');
+  assert.equal(semi.finalize_not_before,null);
+  assert.equal(s.calendar.find(c=>c.round_number===4).starts_on,'2027-02-11');
+  assert.equal(s.settings.regular_season_end,'2027-01-10');
+  assert.equal(s.settings.start_not_before,null);
+  assert.equal(new Date(s.settings.opener_release_at).toISOString(),'2027-01-11T15:00:00.000Z');
+  const opener=s.calendar.find(c=>c.round_number===1);
+  assert.equal(new Date(opener.suggested_lock_at).toISOString(),'2027-01-11T19:32:00.000Z');
+  assert.equal(opener.starts_on,'2027-01-11');
+  for(const c of s.calendar.filter(c=>c.slot<=22)){
+    assert.equal(c.setup_date,c.starts_on);
+    assert.equal(new Date(c.starts_on).getUTCDay(),1);
+    assert.equal(new Date(c.ends_on).getUTCDay(),0);
+  }
+  assert.equal((await q('select timing from cron.jobs'))[0].timing,'* 15 11 1 *');
   assert.equal(s.calendar.find(c=>c.round_number===4).ends_on,'2027-02-14');
   assert.ok(s.calendar.find(c=>c.week_number===10).sports.includes('CBB'));
-  assert.match(s.calendar.find(c=>c.week_number===19).notes,/Wednesday December 30/);
+
  });
  await t.test('calendar and engine are read-only to members, and anonymous RPC access is denied',async()=>{
   await assert.rejects(asUser(players[1],()=>q("update postseason_seasons set status='live'")),/permission denied/);
@@ -64,8 +93,9 @@ test('postseason acceptance cases in isolated PostgreSQL',async t=>{
  });
  // Test dates below are changed only inside this isolated database.
  await q("update postseason_seasons set start_not_before=now()+interval '4 months' where season_id=$1",[sid]);
- await t.test('start is blocked months before postseason',async()=>{
-  await assert.rejects(action('start'),/cannot start yet/);
+ await t.test('unpublished weeks block the start regardless of the old date',async()=>{
+  assert.equal((await action('preview_start')).date_ready,true);
+  await assert.rejects(action('start'),/Publish all regular-season/);
   assert.equal((await state()).entries.length,0);
  });
  await t.test('regular-season schedule is only a blueprint and weeks can start whenever the commissioner chooses',async()=>{
@@ -104,23 +134,95 @@ test('postseason acceptance cases in isolated PostgreSQL',async t=>{
     /Commissioner/
   );
 
-  // Playoff calendar rows are fixed; the same save path cannot alter them.
-  await assert.rejects(
-    action('save_calendar',{slot:21,lock_at:new Date(Date.now()+7*86400000).toISOString()}),
-    /Playoff schedule is fixed/
-  );
+  const changed={slot:22,name:'Round two',lock_at:new Date(Date.now()+7*86400000).toISOString(),starts_on:'2027-01-18',ends_on:'2027-01-24'};
+  await assert.rejects(asUser(players[1],()=>q("select postseason_action('save_calendar',$1::jsonb)",[JSON.stringify({season_id:sid,...changed})])),/Commissioner/);
+  await action('save_calendar',changed);
+  const row=(await state()).calendar.find(c=>c.slot===22);
+  assert.equal(row.label,changed.name);
+  assert.equal(new Date(row.suggested_lock_at).toISOString(),changed.lock_at);
+  await assert.rejects(action('save_calendar',{...changed,ends_on:'2027-01-02'}),/dates/);
 
   await q('delete from weeks where id in ($1,$2)',[first,second]);
   assert.equal((await q('select count(*)::integer n from weeks'))[0].n,0);
  });
 
  // All dates changed below belong only to this isolated test database.
- await q("update postseason_seasons set start_not_before=now()-interval '1 day' where season_id=$1",[sid]);
+ await q("update postseason_seasons set opener_release_at=now()+interval '1 hour' where season_id=$1",[sid]);
  for(let n=1;n<=20;n++) {
   const wid=(await q("insert into weeks(season_id,number,name,lock_at,status,tiebreaker_result,published_at) values($1,$2,$3,now()-interval '1 day','published',48,now()) returning id",[sid,n,`Week ${n}`]))[0].id;
   for(let i=0;i<8;i++) await q('insert into week_scores(week_id,user_id,placement,correct_count,question_count,pick_percentage,placement_points,total_points) values($1,$2,$3,5,10,50,0,$4)',[wid,players[i],i+1,[104,100,96,94,91,88,85,81][i]/20]);
  }
  await q("update season_calendar set setup_date=current_date-2,starts_on=current_date,ends_on=current_date+10,suggested_lock_at=now()+interval '1 day',lock_confirmed=true where season_id=$1 and phase='playoff'",[sid]);
+ const runOpener=async()=> (await q('select private.release_playoff_opener() result'))[0].result;
+ const plan={
+   questions:[{sport:'NFL',prompt:'First question?',answer_options:['Yes','No']},{sport:'CFB',prompt:'Second?',answer_options:['A','B']}],
+   lock_at:(await state()).calendar.find(c=>c.round_number===1).suggested_lock_at,
+   tiebreaker_prompt:'How many points?'
+ };
+ await t.test('preparing the scheduled card is private and cannot start playoffs early',async()=>{
+   await assert.rejects(asUser(players[1],()=>q("select postseason_action('opener_draft',$1::jsonb)",[JSON.stringify({season_id:sid})])),/Commissioner/);
+   await assert.rejects(asUser(players[0],()=>q('select private.release_playoff_opener()')),/permission denied/);
+   await assert.rejects(asUser(players[1],()=>q('select * from private.playoff_opener_drafts')),/permission denied/);
+   await assert.rejects(action('save_opener',{...plan,questions:[]}),/at least one/);
+   await assert.rejects(action('save_opener',{...plan,questions:[{...plan.questions[0],answer_options:['A','a']}]}),/different choices/);
+   await assert.rejects(action('save_calendar',{slot:21,lock_at:new Date(Date.now()+30*60000).toISOString()}),/after the Monday release/);
+   const saved=await action('save_opener',plan);
+   assert.equal((await action('opener_draft')).questions.length,2);
+   assert.equal(JSON.stringify(await state(players[1])).includes('First question?'),false);
+   await assert.rejects(action('save_opener',plan),/saved questions changed/);
+   assert.equal(await runOpener(),'early');
+   assert.equal((await state()).entries.length,0);
+   await action('clear_opener',{saved_at:saved.saved_at});
+   assert.deepEqual(await action('opener_draft'),{});
+   await action('save_opener',plan);
+ });
+ const due=async()=>{
+   await q("update private.playoff_opener_drafts set saved_at=now()-interval '1 minute'");
+   await q("update postseason_seasons set opener_release_at=now()-interval '1 second'");
+ };
+ await t.test('the scheduled job creates and releases one valid opener atomically',async()=>{
+   await db.exec('begin');
+   try {
+     await due();
+     await q("update weeks set status='draft' where number=20");
+     assert.equal(await runOpener(),'regular season pending');
+     assert.equal((await q('select * from playoff_entries')).length,0);
+     await q("update weeks set status='published' where number=20");
+     const job=(await q('select command from cron.jobs'))[0];
+     await db.exec(job.command);
+     assert.equal((await q('select * from cron.jobs')).length,0);
+     const [w]=await q("select * from weeks where is_active");
+     assert.equal(w.playoff_round,1);
+     assert.ok(w.questions_released_at);
+     assert.equal(w.tiebreaker_prompt,plan.tiebreaker_prompt);
+     assert.equal(new Date(w.lock_at).toISOString(),new Date(plan.lock_at).toISOString());
+     assert.equal((await q('select * from playoff_entries')).length,8);
+     assert.equal((await q('select * from questions where week_id=$1',[w.id])).length,2);
+     assert.equal(await runOpener(),'already released');
+     assert.equal((await q('select * from private.playoff_opener_drafts')).length,0);
+   } finally { await db.exec('rollback'); }
+ });
+ await t.test('starting early imports saved questions but cannot expose them until release',async()=>{
+   const p=await action('preview_start');
+   await db.exec('begin');
+   try {
+     await q("select set_config('request.jwt.claim.sub',$1,true)",[players[0]]);
+     const w=(await q("select postseason_action('start',$1::jsonb) as r",[JSON.stringify({season_id:sid,revision:p.revision})]))[0].r.week_id;
+     assert.equal((await q('select * from questions where week_id=$1',[w])).length,2);
+     await db.exec('savepoint before_release');
+     await assert.rejects(q('select commissioner_release_week_questions($1)',[w]),/cannot be released early/);
+     await db.exec('rollback to before_release');
+     await q("select set_config('request.jwt.claim.sub',$1,true)",[players[1]]);
+     await db.exec('set local role authenticated');
+     assert.equal((await q('select * from questions where week_id=$1',[w])).length,0);
+     assert.equal((await q('select postseason_state($1,$2) as ps',[sid,w]))[0].ps.current,null);
+     await db.exec('reset role');
+     await q("select set_config('request.jwt.claim.sub','',true)");
+     await q('update postseason_seasons set opener_release_at=clock_timestamp()');
+     assert.equal(await runOpener(),'released');
+     assert.equal(await runOpener(),'already released');
+   } finally { await db.exec('rollback'); }
+ });
  await t.test('one bracket result affects only one season total and the seed preview without changing weekly results',async()=>{
   const {id}= (await q("select id from weeks where number=20 and season_id=$1",[sid]))[0];
   const before=await q("select to_jsonb(s)-'cfp_bracket_points' as score from week_scores s order by week_id,user_id");
@@ -150,6 +252,12 @@ test('postseason acceptance cases in isolated PostgreSQL',async t=>{
   assert.ok(Math.abs(rows[1].average_delta-90/19)<1e-9);
   await q('update week_scores set tiebreaker_answer=null where user_id=any($1::uuid[])',[[a,b]]);
   const tied=await action('preview_start');
+  await db.exec('begin');
+  try { await due(); assert.equal(await runOpener(),'seed decision required'); }
+  finally { await db.exec('rollback'); }
+  await action('clear_opener',{saved_at:(await action('opener_draft')).saved_at});
+  await due();
+  assert.equal(await runOpener(),'no draft');
   assert.deepEqual(tied.rows.slice(1,3).map(r=>[r.seed,r.tie_count,r.starting_bonus]),[[2,2,null],[2,2,null]]);
   for (const choices of [{},{[a]:2,[b]:2},{[a]:1,[b]:3}]) {
     await assert.rejects(action('start',{revision:tied.revision,tied_seeds:choices}),/different seed/);
@@ -187,9 +295,14 @@ test('postseason acceptance cases in isolated PostgreSQL',async t=>{
   await db.exec("create function public.test_legacy_editor(qid uuid) returns void language sql security definer set search_path='' as $$ update public.questions set prompt='Changed through legacy editor' where id=qid $$; grant execute on function public.test_legacy_editor(uuid) to authenticated;");
   await assert.rejects(asUser(players[0],()=>q('select test_legacy_editor($1)',[question])),/frozen/);
  });
- async function card(wid,counts,missing=[]) {
+ async function prepareCard(wid) {
   const questions=[];
   for(let j=0;j<14;j++) questions.push((await q("insert into questions(week_id,position,sport,question_type,prompt,answer_options,counts_for_score) values($1,$2,'NFL','custom',$3,'[\"A\",\"B\"]',$4) returning id",[wid,j+1,`Pick ${j+1}`,j<13]))[0].id);
+  await asUser(players[0],()=>q('select commissioner_release_week_questions($1)',[wid]));
+  return questions;
+ }
+ async function card(wid,counts,missing=[],prepared=null) {
+  const questions=prepared||await prepareCard(wid);
   const entries=(await state()).entries;
   const order=Array.from({length:8},(_,i)=>i).sort((a,b)=>Number(entries.find(e=>e.user_id===players[a]).status==='active')-Number(entries.find(e=>e.user_id===players[b]).status==='active'));
   for(const i of order) {
@@ -245,17 +358,23 @@ test('postseason acceptance cases in isolated PostgreSQL',async t=>{
  let divisional;
  await t.test('the next playoff card opens after finalization even before its planned setup date',async()=>{
   await q("update season_calendar set setup_date=current_date+2,starts_on=current_date+3,ends_on=current_date+7,suggested_lock_at=now()+interval '3 days',lock_confirmed=false where season_id=$1 and round_number=2",[sid]);
-  await assert.rejects(action('create_round'),/Confirm this round/);
-  await q("update season_calendar set lock_confirmed=true where season_id=$1 and round_number=2",[sid]);
-  divisional=(await action('create_round')).week_id;
+  const lock_at=new Date(Date.now()+4*86400000).toISOString();
+  await assert.rejects(action('create_round',{round_number:3,lock_at}),/round changed/);
+  divisional=(await action('create_round',{round_number:2,lock_at,name:'Next round',tiebreaker_prompt:'Your total?'})).week_id;
+  const card=(await state()).current.week;
+  assert.equal(card.name,'Next round');
+  assert.equal(card.tiebreaker_prompt,'Your total?');
+  assert.equal(new Date(card.lock_at).toISOString(),lock_at);
+  await assert.rejects(action('save_calendar',{slot:22,lock_at}),/already exists/);
   assert.equal((await state()).current.round.round_number,2);
  });
+ const divQuestions=await prepareCard(divisional);
  await t.test('unlocked live state does not reveal other members’ tiebreaker guesses',async()=>{
   await asUser(players[0],()=>q('insert into submissions(week_id,user_id,tiebreaker_answer) values($1,$2,999)',[divisional,players[0]]));
   const s=await state(players[1]); assert.ok(s.current.rows.every(r=>r.round_tiebreaker_answer===null));
   await q('delete from submissions where week_id=$1',[divisional]);
  });
- await card(divisional,[1,1,1,1,1,1,13,13]);
+ await card(divisional,[1,1,1,1,1,1,13,13],[],divQuestions);
  await t.test('six contenders lock Quarterfinals without eliminated members; eliminated scores freeze',async()=>{
   assert.ok((await q('select auto_locked_at from weeks where id=$1',[divisional]))[0].auto_locked_at);
   await q("update questions set result='\"A\"' where week_id=$1",[divisional]);await q('update weeks set tiebreaker_result=44 where id=$1',[divisional]);

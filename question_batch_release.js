@@ -3,6 +3,8 @@
   const $ = id => document.getElementById(id);
   const safe = value => typeof esc === 'function' ? esc(String(value??'')) : String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let batchPreview=null, busy=false;
+  const opener=window.SeasonalThemesModel?.opener;
+  const scheduled=()=>week?.phase==='playoff'&&week.playoff_round===1&&!week.questions_released_at&&Date.now()<opener?.end;
 
   function style(){
     if($('questionBatchStyles'))return;
@@ -31,12 +33,16 @@
     const isLocked=locked();
     const count=questions.length;
     const releasedTime=week.questions_released_at?new Date(week.questions_released_at).toLocaleString():'';
-    const message=isPrivate
+    const message=scheduled()
+      ? '<p class="muted">Scheduled for Monday, January 11 at 10 AM ET. Add all questions before then. The site will release this private card automatically.</p>'
+      : isPrivate
       ? '<p class="muted">Only you can see this week and its questions. Add or import everything first, then release the complete card with one click. Players cannot pick until you release it.</p>'
       : legacy
         ? '<p class="muted">This week was already live when batch release was introduced. Its existing questions and submitted picks are unchanged. New weeks will stay private until you release them.</p>'
         : '<p class="muted">The entire question card is now visible to players. New questions cannot be added to this released week, so nothing appears unexpectedly later.</p>';
-    const button=isPrivate
+    const button=scheduled()
+      ? (count?'':'<p class="batch-examples">Add at least one complete question before 10 AM.</p>')
+      : isPrivate
       ? '<div class="batch-actions"><button type="button" class="btn" id="releaseQuestionBatch" onclick="releaseQuestionBatch()" '+(count===0||isLocked?'disabled':'')+'>Release all '+count+' questions to players</button></div>'
         +(count===0?'<p class="batch-examples">Add at least one question before releasing.</p>':'')
         +(isLocked?'<p class="batch-errors">The lock deadline has passed. Set a future deadline before releasing questions.</p>':'')
@@ -79,7 +85,7 @@
       if($('homeLock'))$('homeLock').textContent='The next question card is being prepared. It will appear when the commissioner releases it.';
     }else if(!week.questions_released_at){
       if($('homeAction'))$('homeAction').classList.add('hidden');
-      if($('homeLock'))$('homeLock').textContent='Private setup — players cannot see this week or its questions until you release the complete card.';
+      if($('homeLock'))$('homeLock').textContent=scheduled()?'Private draft · Opens Jan 11 at 10 AM ET.':'Private setup — players cannot see this week or its questions until you release the complete card.';
     }
     return result;
   };
@@ -149,13 +155,14 @@
       await loadData();
       renderHome();
       await renderCommissioner();
-      alert('Added '+rows.length+' questions privately. Release them together when the card is ready.');
+      alert('Added '+rows.length+' questions privately. '+(scheduled()?'Scheduled for Jan 11 at 10 AM ET.':'Release them together when the card is ready.'));
     }catch(e){alert('Could not import the question batch: '+(e.message||'Unknown error'));}
     finally{busy=false;}
   };
 
   window.releaseQuestionBatch=async function(){
     if(busy||profile?.role!=='commissioner'||!week||week.questions_released_at)return;
+    if(scheduled())return alert('Scheduled for Jan 11 at 10 AM ET.');
     if(locked())return alert('Set a future lock deadline before releasing.');
     if(!questions.length)return alert('Add your questions first.');
     const count=questions.length;
@@ -177,6 +184,40 @@
       await renderCommissioner();
     }finally{busy=false;}
   };
+
+  // An open or resumed tab may still show Week 20 when the server releases Week 1.
+  // Only replace its state after the API actually returns the released playoff card.
+  let releaseTimer,checking=false;
+  async function syncOpener(){
+    clearTimeout(releaseTimer);
+    if(!opener||document.hidden||checking)return;
+    const elapsed=Date.now()-opener.end;
+    if(elapsed<0){
+      releaseTimer=setTimeout(syncOpener,Math.min(-elapsed+500,2147483647));
+      return;
+    }
+    if(elapsed>24*3600000||!session||week?.phase==='playoff'&&week.questions_released_at)return;
+    checking=true;
+    try{
+      const [card]=await db('weeks?is_active=eq.true&phase=eq.playoff&playoff_round=eq.1&questions_released_at=not.is.null&select=id&limit=1');
+      if(card&&session&&!(week?.id===card.id&&week.questions_released_at)){
+        await loadData();
+        step=0;
+        renderHome();
+        if(!$('picks')?.classList.contains('hidden'))renderPicks();
+        if(profile?.role==='commissioner'&&!$('commissioner')?.classList.contains('hidden'))await window.renderCommissioner();
+        window.MobileNavigation?.refreshSeasonStatus?.(true);
+      }
+    }catch(e){console.debug('Will recheck the playoff release.',e);}
+    finally{
+      checking=false;
+      if(elapsed<3600000&&!(week?.phase==='playoff'&&week.questions_released_at))
+        releaseTimer=setTimeout(syncOpener,elapsed<60000?3000:30000);
+    }
+  }
+  document.addEventListener('visibilitychange',syncOpener);
+  window.addEventListener('pageshow',syncOpener);
+  if(opener&&Date.now()<opener.end)syncOpener();
 
   // Existing live weeks are grandfathered; newly created weeks are strictly frozen after release.
   const baseAdd=window.addQuestion;
