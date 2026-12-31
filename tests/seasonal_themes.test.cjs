@@ -32,17 +32,26 @@ test('next boundary supports idle-tab switching without a new deployment', () =>
 test('open page changes banners once, then restores normal colors and removes decorations', () => {
   let now = Date.parse('2026-11-26T23:59:59-05:00');
   let color = '#10151e';
-  let nodes = [];
+  let nodes = [], scenes = [];
   const location = { search: '', pathname: '/pickem-site/', hash: '#standings' };
   const classes = new Set(), listeners = {}, timers = new Map();
   let sequence = 0;
   const host = { prepend(node) { nodes.push(node); } };
   const document = {
     documentElement: { classList: { toggle(name, active) { active ? classes.add(name) : classes.delete(name); } } },
-    querySelector: () => ({ getAttribute: () => color, setAttribute: (_, value) => { color = value; } }),
+    querySelector: selector => selector.startsWith('meta') ?
+      { getAttribute: () => color, setAttribute: (_, value) => { color = value; } } :
+      { insertAdjacentElement(position, node) { scenes.push({selector, position, node}); } },
     querySelectorAll: () => [...nodes],
     getElementById: () => host,
-    createElement: () => ({ addEventListener() {}, children: [], append(...children) { this.children.push(...children); }, setAttribute() {}, remove() { nodes = nodes.filter(node => node !== this); } }),
+    createElement: () => ({
+      addEventListener() {}, children: [], append(...children) { this.children.push(...children); },
+      setAttribute(key, value) { this[key] = value; },
+      remove() {
+        nodes = nodes.filter(node => node !== this);
+        scenes = scenes.filter(scene => scene.node !== this);
+      }
+    }),
     readyState: 'loading',
     addEventListener(name, fn) { listeners[name] = fn; }
   };
@@ -74,6 +83,12 @@ test('open page changes banners once, then restores normal colors and removes de
     listeners.visibilitychange();
     assert.deepEqual([...classes], expected ? [expected] : []);
     assert.equal(nodes.length, expected ? 2 : 0, 'one banner each for app and login');
+    if (expected === 'newyear') {
+      assert.ok(scenes.some(s => s.selector === '#leagueCentral'));
+      assert.ok(scenes.some(s => s.selector === '#seasonTieRules'));
+      assert.equal(scenes.filter(s => s.node.className.includes('ny-finale')).length, 1);
+      assert.ok(scenes.every(s => s.node['aria-hidden'] === 'true'));
+    } else assert.equal(scenes.length, 0, 'fireworks disappear with the New Year theme');
     if (heading) assert.ok(nodes[0].innerHTML.includes(heading));
     assert.equal(color, themeColor);
     assert.equal(timers.size, 1, 'resume does not accumulate timers');

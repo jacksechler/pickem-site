@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 348 278" width="348" height="278">
+  <defs>
+    <path id="star" d="M0-6Q.6-.8 4.5 0Q.6.6 0 6Q-.6.6-4.5 0Q-.6-.8 0-6"/>
+    <g id="dust" fill="none" stroke-linecap="round">
+      <path stroke-width="1.4" d="M4 41h.2m6 36h.1M14 28h.2M49 55h.1m6-4h.1M72 39h.2M97 8h.2M137 58h.1m-6 49h.2M162 93h.1M151 31h.2M80 112h.1M39 123h.2m46-52h.1"/>
+      <path stroke-width="2.3" d="M13 103h.2M129 14h.2M112 84h.1M46 13h.1"/>
+    </g>
+  </defs>
+  <g opacity=".45">
+    <use xlink:href="#dust" stroke="#ffe1a2"/>
+    <use xlink:href="#dust" stroke="#91d8ff" transform="translate(348 143) rotate(180)"/>
+    <use xlink:href="#dust" stroke="#8dcaff" transform="translate(0 278) scale(1 -1)"/>
+    <use xlink:href="#dust" stroke="#f8ce7d" transform="translate(176 144)"/>
+  </g>
+  <g fill="#fdd581" opacity=".87">
+    <use xlink:href="#star" transform="translate(14 63) scale(.83)"/>
+    <use xlink:href="#star" transform="translate(267 79)"/>
+    <use xlink:href="#star" transform="translate(176 238) scale(.65)"/>
+    <path d="m76 147 5-3-1-2-5 3zm259 8-2 6 2 1 2-6zM153 48l3 5 1-1-2-5zM8 232l3 5 2-1-4-5z"/>
+  </g>
+  <g fill="#b9e2ff" opacity=".83">
+    <use xlink:href="#star" transform="translate(60 208) scale(.62)"/>
+    <use xlink:href="#star" transform="translate(336 249) scale(.8)"/>
+    <use xlink:href="#star" transform="translate(201 35) scale(.45)"/>
+    <path d="m312 42 5 3 1-2-5-2zM95 90l5-5-2-1-4 5zm151 92 1 5 2-1-2-4z"/>
+  </g>
+</svg>

@@ -8,6 +8,7 @@
   let timer;
   let mounted = false;
   let rendered;
+  let removeFireworks;
   let playoffRound = 0;
   const playoffs = { id: 'playoffs', color: '#08172d' };
   const themes = [...model.seasons, playoffs];
@@ -50,9 +51,42 @@
     newyear: { name: 'Happy New Year 2027', markup: newyear }
   };
 
+  // Reserve the artwork's space before the animation module arrives. These
+  // anchors survive data refreshes, unlike the lists rendered inside them.
+  function newYearScenes() {
+    const scenes = [];
+    function place(selector, position, kind) {
+      const anchor = document.querySelector(selector);
+      if (!anchor) return;
+      const scene = document.createElement('div');
+      scene.className = 'ny-show ny-' + kind;
+      scene.setAttribute('aria-hidden', 'true');
+      anchor.insertAdjacentElement(position, scene);
+      scenes.push(scene);
+    }
+    place('#home .home-week', 'afterbegin', 'corner');
+    place('#leagueCentral', 'beforebegin', 'midnight');
+    place('#leagueCentral', 'afterend', 'salute');
+    place('#seasonTieRules', 'beforebegin', 'midnight');
+    place('#rules-playoffs', 'beforebegin', 'salute');
+    place('#mainContent', 'beforeend', 'finale');
+    let stop;
+    if (scenes.length && window.IntersectionObserver) {
+      import('./holiday-assets/newyear-show.js').then(({ play }) => {
+        if (scenes[0].isConnected) stop = play(scenes);
+      }).catch(() => { /* The still artwork works without the animation. */ });
+    }
+    return () => {
+      stop?.();
+      scenes.forEach(scene => scene.remove());
+    };
+  }
+
   function render(id, preview) {
     const key = [id, preview, id === 'playoffs' ? playoffRound : 0].join(':');
     if (!mounted || rendered === key) return;
+    removeFireworks?.();
+    removeFireworks = null;
     for (const node of document.querySelectorAll('[data-seasonal-banner]')) node.remove();
     rendered = key;
     if (!id) return;
@@ -91,6 +125,7 @@
       }
       parent.prepend(banner);
     }
+    if (id === 'newyear') removeFireworks = newYearScenes();
   }
 
   function sync() {
